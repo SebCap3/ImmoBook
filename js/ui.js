@@ -8,6 +8,7 @@ const TRACES = {
   depenses: '<path d="M17.500 6.500a7 7 0 1 0 0 11M4 10.500h9.500M4 13.500h9.500"/>',
   travaux: '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.700-1.200L17 8.500l.5 2 2 .5 1.700-3.200a4.500 4.500 0 0 1-6.200 5L8 20a2.100 2.100 0 0 1-3-3l7.300-7a4.500 4.500 0 0 1 2.200-3.500z"/>',
   etats: '<path d="M9 4.500H6V21h12V4.500h-3M9 3h6v3.500H9zM9 13.500l2.200 2.200L15.500 11"/>',
+  echeances: '<path d="M5 5.500h14V20H5zM5 10h14M9 3v4M15 3v4M12 13v2.500l1.800 1"/>', repete: '<path d="M5 11a7 7 0 0 1 12.500-3.500L19 9M19 4.500V9h-4.500M19 13a7 7 0 0 1-12.500 3.500L5 15M5 19.500V15h4.500"/>', suite: '<path d="m10 5 7 7-7 7"/>',
   reglages: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>',
   retour: '<path d="m14 5-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   photo: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6"/>', pdf: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
@@ -41,7 +42,7 @@ export const paires = o => Array.isArray(o) ? o.map(x => [x, x]) : Object.entrie
 // Liste que l'on peut compléter soi-même. Une valeur retirée de la liste reste proposée si la fiche l'utilise.
 export const liste = (lib, nom, k, val) => {
   const c = choixListe(k); if (val && !c.includes(val)) c.push(val);
-  return `<div class="liste-${k}">${puces(lib, nom, paires(c), val)}${champ('Autre catégorie (sera ajoutée à la liste)', nom + 'Autre', '', 'maxlength="60"')}</div>`;
+  return `<div class="liste-${k}">${puces(lib, nom, paires(c), val)}${champ('Autre (sera ajouté à la liste)', nom + 'Autre', '', 'maxlength="60"')}</div>`;
 };
 export const finForm = '<p class="erreur" role="alert"></p><button class="bouton plein">Enregistrer</button></form>';
 export const supprimer = (table, id, texte) => `<button class="bouton danger" data-act="supprime" data-t="${table}" data-id="${id}">${texte}</button>`;
@@ -52,10 +53,13 @@ export const lecteur = f => {
   return { t, n: (k, lib) => { if (t(k) && nombre(t(k)) === null) throw new Error(`${lib} : nombre attendu.`); return nombre(t(k)); } };
 };
 
-// Photos et PDF d'une fiche. p : identifiant de la pièce pour un état des lieux.
-export const documents = (objet, table, titre = 'Photos et documents', piece) => `<h2>${titre}</h2><div class="docs">${
-  (piece || objet).docs.map(d => `<button class="doc" data-act="voir-doc" data-doc="${d.id}" data-t="${table}" data-id="${objet.id}" data-p="${piece?.id || ''}" aria-label="Ouvrir ${esc(d.nom)}">${d.type === 'application/pdf' ? `${icone('pdf')}<span>${esc(d.nom)}</span>` : `<img data-img="${d.id}" alt="">`}</button>`).join('')
-}<label class="doc nouveau">${icone('photo')}<span>Ajouter</span><input type="file" class="ajout-doc" data-t="${table}" data-id="${objet.id}" data-p="${piece?.id || ''}" accept="image/*,application/pdf" multiple></label></div>`;
+export const versListe = (href, ico, titre, sous) => `<a class="carte vers" href="${href}">${icone(ico)}<span class="corps"><b>${titre}</b><small>${sous}</small></span>${icone('suite')}</a>`;
+export const estLoue = b => b.usage.startsWith('Location');
+
+// Photos et PDF d'une fiche.
+export const documents = (objet, table, titre = 'Photos et documents') => `<h2>${titre}</h2><div class="docs">${
+  objet.docs.map(d => `<button class="doc" data-act="voir-doc" data-doc="${d.id}" data-t="${table}" data-id="${objet.id}" aria-label="Ouvrir ${esc(d.nom)}">${d.type === 'application/pdf' ? `${icone('pdf')}<span>${esc(d.nom)}</span>` : `<img data-img="${d.id}" alt="">`}</button>`).join('')
+}<label class="doc nouveau">${icone('photo')}<span>Ajouter</span><input type="file" class="ajout-doc" data-t="${table}" data-id="${objet.id}" accept="image/*,application/pdf" multiple></label></div>`;
 
 export function toast(t) {
   const e = document.getElementById('toast');

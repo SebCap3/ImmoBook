@@ -23,7 +23,7 @@ async function reduit(img, cote, qualite) {
   if (!b) throw new Error('photo'); return b.arrayBuffer();
 }
 const enAjout = new Set();
-export async function ajoute(fichier, objet, cible) {
+export async function ajoute(fichier, objet) {
   const pdf = fichier.type === 'application/pdf', id = nouvelId(); let doc;
   if (pdf) {
     if (fichier.size > 20e6) throw new Error(`${fichier.name} dépasse 20 Mo.`);
@@ -36,7 +36,7 @@ export async function ajoute(fichier, objet, cible) {
   enAjout.add(id);
   try {
     try { await garde(id, doc); } catch { throw new Error("Pas assez de place sur l'appareil pour ce document."); }
-    cible.docs.push({ id, nom: pdf ? fichier.name.slice(0, 200) : `Photo ${new Date().toLocaleDateString('fr-FR')}`, type: doc.type });
+    objet.docs.push({ id, nom: pdf ? fichier.name.slice(0, 200) : `Photo ${new Date().toLocaleDateString('fr-FR')}`, type: doc.type });
     enregistre(objet);
   } finally { enAjout.delete(id); }
 }
@@ -89,4 +89,40 @@ export async function partage(f) {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000); return true;
+}
+
+// Affiche des documents entiers, PDF compris, dans un cadre qui défile. Les pages ne sont dessinées qu'à l'approche.
+let pdfjs;
+async function moteur() {
+  if (!pdfjs) { pdfjs = await import('../lib/pdfjs/pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = new URL('../lib/pdfjs/pdf.worker.min.mjs', import.meta.url).href; }
+  return pdfjs;
+}
+const LIB = new URL('../lib/pdfjs/', import.meta.url).href;
+export async function affiche(cadre, docs) {
+  const menage = []; let zoom = 1, fini = false;
+  const pages = document.createElement('div'); pages.className = 'pages'; cadre.replaceChildren(pages);
+  const message = t => pages.append(Object.assign(document.createElement('p'), { textContent: t }));
+  async function dessine(el) {
+    const z = zoom; if (el.z === z || fini) return; el.z = z; el.tache?.cancel();
+    const v = el.page.getViewport({ scale: 1 }), large = el.clientWidth * Math.min(devicePixelRatio || 1, 2);
+    const e = Math.min(large / v.width, Math.sqrt(12e6 / (v.width * v.height))), vue = el.page.getViewport({ scale: e }), c = document.createElement('canvas');
+    c.width = Math.floor(vue.width); c.height = Math.floor(vue.height);
+    try { el.tache = el.page.render({ canvas: c, viewport: vue }); await el.tache.promise; if (el.z === z) { const a = el.firstChild; el.replaceChildren(c); if (a) a.width = 0; } } catch (x) { if (x?.name !== 'RenderingCancelledException') el.z = 0; }
+  }
+  const oeil = new IntersectionObserver(l => { for (const x of l) { x.target.vu = x.isIntersecting; if (x.isIntersecting) dessine(x.target); else if (x.target.firstChild) { x.target.tache?.cancel(); x.target.firstChild.width = 0; x.target.replaceChildren(); x.target.z = 0; } } }, { root: cadre, rootMargin: '100% 0px' });
+  const ferme = () => { fini = true; oeil.disconnect(); menage.forEach(f => f()); };
+  const zoome = k => { const avant = zoom; zoom = Math.min(4, Math.max(1, zoom * k)); if (zoom === avant) return; const r = zoom / avant, x = cadre.scrollLeft, y = cadre.scrollTop; pages.style.width = `${zoom * 100}%`; cadre.scrollTo((x + cadre.clientWidth / 2) * r - cadre.clientWidth / 2, (y + cadre.clientHeight / 2) * r - cadre.clientHeight / 2); for (const p of pages.children) if (p.vu) dessine(p); };
+  (async () => {
+    for (const d of docs) {
+      const x = await lis(d.id).catch(() => null); if (fini) return;
+      if (!x) { message(`« ${d.nom} » n'est pas sur cet appareil. Réunir avec une sauvegarde complète pour le retrouver.`); continue; }
+      if (x.type !== 'application/pdf') { const u = URL.createObjectURL(new Blob([x.donnees], { type: x.type })), i = new Image(); i.src = u; i.alt = d.nom; menage.push(() => URL.revokeObjectURL(u)); pages.append(i); continue; }
+      try {
+        const tache = (await moteur()).getDocument({ data: new Uint8Array(x.donnees), standardFontDataUrl: LIB + 'standard_fonts/', wasmUrl: LIB + 'wasm/', isEvalSupported: false }); menage.push(() => tache.destroy());
+        const pdf = await tache.promise;
+        for (let n = 1; n <= pdf.numPages && !fini; n++) { const el = document.createElement('div'), page = await pdf.getPage(n), v = page.getViewport({ scale: 1 }); el.className = 'page'; el.page = page; el.style.aspectRatio = `${v.width}/${v.height}`; pages.append(el); oeil.observe(el); }
+      } catch (e) { if (!fini) message(e?.name === 'PasswordException' ? `« ${d.nom} » est protégé par un mot de passe : l'ouvrir avec Partager.` : `« ${d.nom} » ne peut pas être affiché ici. Utiliser Partager pour l'ouvrir.`); }
+    }
+  })();
+  return { ferme, zoome };
 }

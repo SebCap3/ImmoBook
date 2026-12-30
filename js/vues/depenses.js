@@ -1,6 +1,7 @@
 import { base, trouve, pose, duBien, nouvelId, ajouteChoix } from '../donnees.js';
 import { aujourdhui, bilan, csv, dateCourte, euros, nomMois, parCategorie, parMois, payees } from '../calculs.js';
-import { esc, entete, ajouter, champ, chiffre, jour, zone, puces, choix, options, liste, finForm, supprimer, documents, lecteur, filtreBiens, bienChoisi, champBien, nomBien, sansBien } from '../ui.js';
+import { esc, entete, ajouter, champ, chiffre, jour, zone, puces, choix, options, liste, finForm, supprimer, documents, lecteur, filtreBiens, bienChoisi, champBien, nomBien, sansBien, versListe } from '../ui.js';
+import { actives, fixes } from './repetees.js';
 
 export const filtre = { an: '', cat: '' };
 export const titreDepense = d => d.libelle || d.categorie || (d.sens === 'recette' ? 'Recette' : 'Dépense');
@@ -19,7 +20,8 @@ export function vueDepenses() {
   const tout = duBien('depenses', bienChoisi()), ans = [...new Set([aujourdhui().slice(0, 4), ...tout.map(d => d.date.slice(0, 4))])].sort().reverse(), cats = [...new Set(tout.map(d => d.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   if (filtre.an && !ans.includes(filtre.an)) filtre.an = ''; if (filtre.cat && !cats.includes(filtre.cat)) filtre.cat = '';
   const ops = selection(), b = bilan(ops), parts = parCategorie(payees(ops));
-  return tete + filtreBiens() + (tout.length ? `<div class="duo filtres">${choix('Année', 'an', [['', 'Toutes'], ...ans.map(a => [a, a])], filtre.an, 'data-filtre="an"')}${choix('Catégorie', 'cat', [['', 'Toutes'], ...cats.map(c => [c, c])], filtre.cat, 'data-filtre="cat"')}</div>
+  const rep = actives(bienChoisi()), fixe = fixes(bienChoisi());
+  return tete + filtreBiens() + versListe('#/repetees', 'repete', 'Dépenses répétées', rep.length ? `${rep.length} en cours · ${euros(fixe)} de dépenses fixes par mois` : 'Prêt, assurance, charges, loyer…') + (tout.length ? `<div class="duo filtres">${choix('Année', 'an', [['', 'Toutes'], ...ans.map(a => [a, a])], filtre.an, 'data-filtre="an"')}${choix('Catégorie', 'cat', [['', 'Toutes'], ...cats.map(c => [c, c])], filtre.cat, 'data-filtre="cat"')}</div>
   <section class="total"><p>Dépensé</p><strong>${euros(b.depense)}</strong>${b.recette || b.aPayer ? `<p class="deux">${b.aPayer ? `<span>À payer <b>${euros(b.aPayer)}</b></span>` : ''}${b.recette ? `<span>Recettes <b>${euros(b.recette)}</b></span><span>Solde <b>${euros(b.solde)}</b></span>` : ''}</p>` : ''}</section>
   <div class="colonnes"><div>${parts.length > 1 ? `<h2>Par catégorie</h2><section class="bloc">${repartition(parts)}</section>` : ''}
   ${ops.length ? '<button class="bouton" data-act="csv">Exporter cette liste pour Numbers ou Excel</button>' : ''}</div>
@@ -36,7 +38,7 @@ export function vueDepense(i) {
   const t = trouve('travaux', d.travail), r = d.sens === 'recette', dt = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   return entete(titreDepense(d), '#/depenses', `<a class="mini" href="#/d/${i}/modifier">Modifier</a>`) + `<section class="total"><p>${dateCourte(d.date)}</p><strong>${r ? '+ ' : ''}${euros(d.montant)}</strong></section>
   ${d.payee ? '' : `<button class="bouton plein" data-act="regle" data-id="${i}">${r ? 'Marquer comme reçue' : 'Marquer comme payée'}</button>`}
-  <section class="bloc"><dl class="compte">${dt('Bien', `<a href="#/b/${d.bien}">${esc(trouve('biens', d.bien).nom)}</a>`)}${dt('Catégorie', esc(d.categorie))}${dt(r ? 'Versé par' : 'Payé à', esc(d.fournisseur))}${dt('Travaux', t && `<a href="#/t/${t.id}">${esc(t.titre)}</a>`)}${dt('Règlement', d.payee ? (r ? 'Reçue' : 'Payée') : (r ? 'À recevoir' : 'À payer'))}</dl></section>
+  <section class="bloc"><dl class="compte">${dt('Bien', `<a href="#/b/${d.bien}">${esc(trouve('biens', d.bien).nom)}</a>`)}${dt('Catégorie', esc(d.categorie))}${dt(r ? 'Versé par' : 'Payé à', esc(d.fournisseur))}${dt('Travaux', t && `<a href="#/t/${t.id}">${esc(t.titre)}</a>`)}${dt('Répétition', d.recurrence && `<a href="#/r/${d.recurrence}">Voir la dépense répétée</a>`)}${dt('Règlement', d.payee ? (r ? 'Reçue' : 'Payée') : (r ? 'À recevoir' : 'À payer'))}</dl></section>
   ${d.notes ? `<p class="bloc texte">${esc(d.notes)}</p>` : ''}${documents(d, 'depenses', 'Factures et photos')}
   <a class="bouton" href="#/d/nouveau?copie=${i}">Dupliquer à une autre date</a>`;
 }
@@ -48,7 +50,7 @@ export function formDepense(i, q) {
   const x = d || (c ? { ...c, date: aujourdhui() } : { sens: 'depense', payee: true, date: aujourdhui(), bien: t?.bien || trouve('biens', q.get('b'))?.id || bienChoisi(), travail: t?.id, categorie: t ? 'Travaux' : '', fournisseur: t?.artisan });
   const bien = base.biens.length === 1 ? base.biens[0].id : x.bien, r = x.sens === 'recette';
   return entete(d ? 'Modifier' : 'Nouvelle dépense', d ? `#/d/${i}` : c ? `#/d/${c.id}` : t ? `#/t/${t.id}` : '#/depenses') + `<form data-form="depense" data-id="${d?.id || ''}">
-  ${puces('Sens', 'sens', [['depense', 'Dépense'], ['recette', 'Recette']], x.sens)}
+  ${d || c || t ? '' : `<p class="sous lien"><a href="#/r/nouveau${q.get('b') ? `?b=${esc(q.get('b'))}` : ''}">Elle revient régulièrement ? La programmer</a></p>`}${puces('Sens', 'sens', [['depense', 'Dépense'], ['recette', 'Recette']], x.sens)}
   <div class="duo">${chiffre('Montant (€)', 'montant', x.montant, 'required')}${jour('Date', 'date', x.date, 'required')}</div>
   ${champBien(x.bien)}${liste('Catégorie', 'dep', 'dep', r ? '' : x.categorie)}${liste('Catégorie', 'rec', 'rec', r ? x.categorie : '')}
   ${puces('Règlement', 'payee', [['1', 'Réglé'], ['0', 'À régler']], x.payee ? '1' : '0')}
@@ -60,7 +62,7 @@ export function enregistreDepense(f, { id }) {
   const { t, n } = lecteur(f), montant = n('montant', 'Montant'), sens = t('sens'), k = sens === 'recette' ? 'rec' : 'dep', bien = t('bien');
   if (!trouve('biens', bien)) throw new Error('Choisir un bien.');
   if (montant === null) throw new Error('Indiquer le montant.'); if (!t('date')) throw new Error('Indiquer la date.');
-  const d = { id: id || nouvelId(), docs: trouve('depenses', id)?.docs || [], bien, sens, montant, date: t('date'), payee: t('payee') === '1', travail: sens === 'depense' ? t('travail') || null : null,
+  const d = { id: id || nouvelId(), docs: trouve('depenses', id)?.docs || [], recurrence: trouve('depenses', id)?.recurrence || null, bien, sens, montant, date: t('date'), payee: t('payee') === '1', travail: sens === 'depense' ? t('travail') || null : null,
     categorie: t(k + 'Autre') ? ajouteChoix(k, t(k + 'Autre')) : t(k), libelle: t('libelle'), fournisseur: t('fournisseur'), notes: t('notes') };
   pose('depenses', d); return `#/d/${d.id}`;
 }

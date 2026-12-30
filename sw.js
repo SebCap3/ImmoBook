@@ -1,9 +1,10 @@
 // Garde l'application utilisable sans réseau. Avec du réseau, la dernière version est toujours prise.
 // Le préfixe évite de toucher aux caches des autres applications du même compte GitHub Pages.
-const CACHE = 'immobook-v1';
+const CACHE = 'immobook-v2';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/theme.js', 'js/app.js', 'js/donnees.js', 'js/calculs.js', 'js/ui.js', 'js/documents.js',
-  'js/vues/accueil.js', 'js/vues/biens.js', 'js/vues/depenses.js', 'js/vues/travaux.js', 'js/vues/etats.js', 'js/vues/reglages.js',
+  'js/vues/accueil.js', 'js/vues/biens.js', 'js/vues/depenses.js', 'js/vues/travaux.js', 'js/vues/etats.js', 'js/vues/repetees.js', 'js/vues/echeances.js', 'js/vues/suivi.js',
+  'lib/pdfjs/pdf.min.mjs', 'lib/pdfjs/pdf.worker.min.mjs', 'js/vues/reglages.js',
   'icones/icone-180.png', 'icones/icone-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(

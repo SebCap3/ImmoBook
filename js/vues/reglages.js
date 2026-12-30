@@ -4,7 +4,7 @@ import { sauvegarde, lisSauvegarde, poseDocs, partage, nettoie } from '../docume
 import { esc, entete, puces, toast } from '../ui.js';
 
 const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
-const compte = b => `${pluriel(b.biens.length, 'bien', 'biens')}, ${pluriel(b.depenses.length, 'dépense', 'dépenses')}, ${b.travaux.length} travaux, ${pluriel(b.etats.length, 'état des lieux', 'états des lieux')}`;
+const compte = b => `${pluriel(b.biens.length, 'bien', 'biens')}, ${pluriel(b.depenses.length, 'dépense', 'dépenses')}, ${b.travaux.length} travaux, ${pluriel(b.echeances.length, 'échéance', 'échéances')}, ${pluriel(b.etats.length, 'état des lieux', 'états des lieux')}`;
 export function vueReglages() {
   const perso = Object.entries(base.listes).filter(([, l]) => l.length), n = tousDocs().length;
   return entete('Réglages', '#/accueil') + `<section class="bloc"><h2>Apparence</h2>${puces('Mode', 'theme', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']], window.theme.lis())}<p class="sous">Auto suit le réglage de l'appareil.</p></section>

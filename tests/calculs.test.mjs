@@ -18,16 +18,30 @@ test('regroupements', () => {
   assert.deepEqual(C.parMois([op({}), op({ date: '2026-06-01' })]).map(m => m.mois), ['2026-06-01', '2026-05-01']);
 });
 test('csv : guillemets, points-virgules et formules', () => assert.equal(C.csv([['a;b', 'dit "oui"', '=1+1', null]]), '\ufeff"a;b";"dit ""oui""";\'=1+1;'));
-test('comparaison entrée / sortie', () => {
-  const p = (...e) => ({ pieces: [{ id: 'p', nom: 'Séjour', elements: e.map(([nom, etat]) => ({ nom, etat })) }] });
-  const r = C.degradations(p(['Murs', 'bon'], ['Sol', 'use'], ['Porte', '']), p(['murs', 'mauvais'], ['Sol', 'bon'], ['Porte', 'mauvais'], ['Neuf', 'use']));
-  assert.deepEqual(r.map(x => x.element.nom), ['murs']);
+test('répétitions : le 31 ne glisse pas, la fin est respectée', () => {
+  const r = { debut: '2026-01-31', rythme: 'mois', fin: '2026-04-30' };
+  assert.deepEqual(C.occurrences(r, '', '2026-12-01'), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+  assert.deepEqual(C.occurrences(r, '2026-02-28', '2026-03-31'), ['2026-03-31']);
+  assert.equal(C.prochaine(r, '2026-05-01'), ''); assert.equal(C.prochaine({ debut: '2027-06-01', rythme: 'an', fin: '' }, '2026-01-01'), '2027-06-01'); assert.equal(C.prochaine({ debut: '2020-02-29', rythme: 'an', fin: '' }, '2026-02-28'), '2027-02-28');
+  assert.equal(C.plusMois('2026-12-15', 1), '2027-01-15'); assert.equal(C.plusMois('2026-01-15', -1), '2025-12-15');
+});
+test('échéances', () => {
+  assert.deepEqual(['2026-05-01', '2026-06-20', '2026-09-01'].map(date => C.urgence({ date, rappel: 30 }, '2026-06-01')), ['retard', 'bientot', 'tard']);
+  assert.equal(C.reporte('2024-03-10', 12, '2026-06-01'), '2027-03-10'); assert.equal(C.reporte('2026-07-10', 12, '2026-06-01'), '2027-07-10');
+});
+test('rendement', () => {
+  const l = (n, m) => Array.from({ length: n }, (_, k) => op({ sens: 'recette', categorie: 'Loyer', montant: 1000, date: C.plusMois('2026-12-05', -k), ...m }));
+  const autres = [op({ categorie: 'Crédit', montant: 6000 }), op({ categorie: 'Taxe foncière', montant: 2000 }), op({ sens: 'recette', categorie: 'Dépôt de garantie', montant: 900 })];
+  const r = C.rendement([...l(20), ...autres], 200000, '2026-12-30');
+  assert.equal(r.loyer, 12000); assert.equal(r.brut, 6); assert.equal(r.net, 5); assert.equal(r.tresorerie, 4000);
+  const c = C.rendement(l(3), 200000, '2026-12-30'); assert.equal(c.mois, 3); assert.equal(c.brut, 6); assert.equal(c.net, null);
+  assert.equal(C.rendement(autres, 200000, '2026-12-30'), null); assert.equal(C.rendement(l(12), 0, '2026-12-30').brut, null);
 });
 const brut = x => ({ biens: [{ id: 'b', nom: 'Appart', adresse: '12 rue X', maj: 1 }], ...x });
 test('normalise : écarte les données étrangères et les liens cassés', () => {
-  const n = normalise(brut({ depenses: [op({ travail: 'absent' }), op({ bien: 'autre' }), op({ montant: '<img>' })], etats: [{ id: 'e', bien: 'b', ref: 'e', pieces: [null, { id: 'p', elements: [{ nom: 'Sol', etat: 'x' }] }] }], biens: [{ id: 'b' }, { id: '"><x' }, 3] }));
-  assert.equal(n.biens.length, 1); assert.equal(n.depenses.length, 2); assert.equal(n.depenses[0].travail, null); assert.equal(n.depenses[1].montant, 0);
-  assert.equal(n.etats[0].ref, null); assert.equal(n.etats[0].pieces[0].elements[0].etat, '');
+  const n = normalise(brut({ depenses: [op({ travail: 'absent', recurrence: 'absent' }), op({ bien: 'autre' }), op({ montant: '<img>' })], etats: [{ id: 'e', bien: 'b', constats: [null, { id: 'c', texte: 'x', retenue: 'y' }] }], recurrences: [{ id: 'r', bien: 'b', rythme: 'x' }], echeances: [{ id: 'x', bien: 'b', rappel: -1 }], biens: [{ id: 'b' }, { id: '"><x' }, 3] }));
+  assert.equal(n.biens.length, 1); assert.equal(n.depenses.length, 2); assert.equal(n.depenses[0].travail, null); assert.equal(n.depenses[0].recurrence, null); assert.equal(n.depenses[1].montant, 0);
+  assert.deepEqual(n.etats[0].constats, [{ id: 'c', lieu: '', texte: 'x', retenue: null }]); assert.equal(n.recurrences[0].rythme, 'mois'); assert.equal(n.echeances[0].rappel, 30);
   assert.deepEqual(normalise(n), n);
 });
 test('réunion de deux appareils', () => {
@@ -41,4 +55,14 @@ test('réunion de deux appareils', () => {
 test('hors connexion : tous les fichiers sont listés dans sw.js', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const d of ['js', 'js/vues', 'css', 'icones']) for (const f of readdirSync(new URL('../' + d, import.meta.url))) if (f.includes('.')) assert.ok(sw.includes(`'${d}/${f}'`), `${d}/${f}`);
+});
+test('mouvements répétés : créés une seule fois, jamais après suppression', async () => {
+  globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; }, removeItem(k) { delete this.d[k]; } };
+  const D = await import('../js/donnees.js');
+  D.remplace(normalise(brut({ recurrences: [{ id: 'r', bien: 'b', montant: 5, debut: '2026-01-10', rythme: 'mois', auto: false }] })));
+  assert.equal(D.genere('2026-03-15'), 3); assert.equal(D.genere('2026-03-15'), 0); assert.equal(D.base.depenses[0].payee, false);
+  D.supprime('depenses', 'r-20260210'); D.trouve('depenses', 'r-20260310').payee = true; D.enregistre(D.trouve('depenses', 'r-20260310'));
+  const autre = normalise(JSON.parse(JSON.stringify(D.base))); autre.supprimes = {}; autre.depenses = [{ ...autre.depenses[0], id: 'r-20260210', maj: 1 }, { ...autre.depenses[0], id: 'r-20260310', maj: 1, payee: false }];
+  const f = fusionne(autre, D.base); assert.deepEqual(f.depenses.map(d => d.id).sort(), ['r-20260110', 'r-20260310']); assert.equal(f.depenses.find(d => d.id === 'r-20260310').payee, true);
+  assert.equal(D.genere('2026-04-10'), 1);
 });

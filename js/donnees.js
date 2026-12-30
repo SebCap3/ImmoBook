@@ -1,5 +1,5 @@
 // Fiches dans localStorage, sous une seule clé propre à ImmoBook. Les photos et PDF sont à part (documents.js).
-import { estDate, nombre, NOTES } from './calculs.js';
+import { estDate, nombre, occurrences, aujourdhui, RYTHMES } from './calculs.js';
 const CLE = 'immobook';
 
 export const TYPES_BIEN = ['Appartement', 'Maison', 'Immeuble', 'Local', 'Garage ou parking', 'Terrain'];
@@ -8,25 +8,14 @@ export const STATUTS = { afaire: 'À faire', planifie: 'Planifié', encours: 'En
 export const PRIORITES = { urgent: 'Urgent', normal: 'Normal', plustard: 'Plus tard' };
 export const TYPES_ETAT = { entree: 'Entrée', sortie: 'Sortie', constat: 'Constat' };
 const LISTES = {
-  dep: ['Taxe foncière', 'Charges de copropriété', 'Crédit', 'Assurance', 'Travaux', 'Entretien', 'Équipement', 'Énergie', 'Eau', 'Frais de gestion', 'Impôts et taxes'],
+  dep: ['Taxe foncière', 'Charges de copropriété', 'Crédit', 'Assurance', 'Travaux', 'Entretien', 'Équipement', 'Énergie', 'Eau', "Frais d'agence", 'Impôts et taxes'],
   rec: ['Loyer', 'Charges locatives', 'Dépôt de garantie', 'Aide ou subvention', 'Remboursement'],
+  ech: ['Diagnostic', 'Assurance', 'Entretien de la chaudière', 'Fin de bail', 'Révision du loyer', 'Ramonage'],
 };
-export const NOMS_LISTES = { dep: 'Catégories de dépenses', rec: 'Catégories de recettes' };
+export const NOMS_LISTES = { dep: 'Catégories de dépenses', rec: 'Catégories de recettes', ech: "Types d'échéance" };
 
-const BASE = ['Murs', 'Sol', 'Plafond', 'Portes', 'Fenêtres et volets', 'Prises et éclairage', 'Chauffage'];
-export const PIECES = ['Entrée', 'Séjour', 'Cuisine', 'Chambre 1', 'Chambre 2', 'Chambre 3', 'Salle de bain', 'WC', 'Extérieur', 'Cave ou garage'];
-export function elementsPour(nom) {
-  const n = nom.toLowerCase();
-  if (/cuisine/.test(n)) return [...BASE, 'Évier et robinetterie', 'Meubles et plan de travail', 'Électroménager', 'Ventilation'];
-  if (/bain|douche|eau/.test(n)) return [...BASE, 'Douche ou baignoire', 'Lavabo et robinetterie', 'Ventilation'];
-  if (/^wc|toilette/.test(n)) return ['Murs', 'Sol', 'Plafond', 'Portes', 'Prises et éclairage', 'Cuvette et chasse d\'eau', 'Ventilation'];
-  if (/ext|jardin|terrasse|balcon/.test(n)) return ['Sol', 'Façade', 'Clôture et portail', 'Végétation', 'Éclairage'];
-  if (/cave|garage|parking/.test(n)) return ['Murs', 'Sol', 'Plafond', 'Portes', 'Prises et éclairage'];
-  return [...BASE];
-}
-
-const TABLES = ['biens', 'depenses', 'travaux', 'etats'];
-const vide = () => ({ biens: [], depenses: [], travaux: [], etats: [], supprimes: {}, listes: { dep: [], rec: [] }, modifie: 0, exporte: 0 });
+const TABLES = ['biens', 'depenses', 'travaux', 'etats', 'recurrences', 'echeances'];
+const vide = () => ({ biens: [], depenses: [], travaux: [], etats: [], recurrences: [], echeances: [], supprimes: {}, listes: { dep: [], rec: [], ech: [] }, modifie: 0, exporte: 0 });
 const txt = (v, max = 4000) => typeof v === 'string' ? v.slice(0, max) : '';
 const num = v => typeof v === 'number' ? nombre(v) : null;
 const date = v => estDate(v) ? v : '';
@@ -45,13 +34,14 @@ export function normalise(b) {
   r.travaux = table('travaux', x => ({ bien: x.bien, titre: txt(x.titre, 200) || 'Travaux', piece: txt(x.piece, 100), statut: parmi(x.statut, Object.keys(STATUTS), 'afaire'), priorite: parmi(x.priorite, Object.keys(PRIORITES), 'normal'),
     debut: date(x.debut), fin: date(x.fin), garantie: date(x.garantie), budget: num(x.budget), artisan: txt(x.artisan, 200), tel: txt(x.tel, 40) })).filter(aBien);
   const ts = new Map(r.travaux.map(x => [x.id, x.bien]));
+  r.recurrences = table('recurrences', x => ({ bien: x.bien, sens: parmi(x.sens, ['depense', 'recette'], 'depense'), categorie: txt(x.categorie, 60), libelle: txt(x.libelle, 200), fournisseur: txt(x.fournisseur, 200), montant: num(x.montant) || 0,
+    rythme: parmi(x.rythme, Object.keys(RYTHMES), 'mois'), debut: date(x.debut) || '2000-01-01', fin: date(x.fin), auto: x.auto !== false, jusque: date(x.jusque) })).filter(aBien);
+  r.echeances = table('echeances', x => ({ bien: x.bien, type: txt(x.type, 60), titre: txt(x.titre, 200), date: date(x.date) || '2000-01-01', rappel: Math.min(3650, num(x.rappel) ?? 30), tous: Math.min(1200, Math.round(num(x.tous) || 0)), fait: date(x.fait) })).filter(aBien);
+  const rs = new Set(r.recurrences.map(x => x.id));
   r.depenses = table('depenses', x => ({ bien: x.bien, sens: parmi(x.sens, ['depense', 'recette'], 'depense'), categorie: txt(x.categorie, 60), libelle: txt(x.libelle, 200), montant: num(x.montant) || 0, date: date(x.date) || '2000-01-01',
-    payee: x.payee !== false, fournisseur: txt(x.fournisseur, 200), travail: ts.get(x.travail) === x.bien ? x.travail : null })).filter(aBien);
-  r.etats = table('etats', x => ({ bien: x.bien, type: parmi(x.type, Object.keys(TYPES_ETAT), 'constat'), date: date(x.date) || '2000-01-01', locataire: txt(x.locataire, 200), ref: id(x.ref),
-    eau: txt(x.eau, 40), elec: txt(x.elec, 40), elecHC: txt(x.elecHC, 40), gaz: txt(x.gaz, 40), cles: txt(x.cles, 400),
-    pieces: objets(x.pieces).filter(p => id(p.id)).map(p => ({ id: p.id, nom: txt(p.nom, 100) || 'Pièce', docs: docs(p.docs),
-      elements: objets(p.elements).filter(e => txt(e.nom)).map(e => ({ nom: txt(e.nom, 100), etat: parmi(e.etat, Object.keys(NOTES), ''), note: txt(e.note, 1000) })) })) })).filter(aBien);
-  const es = new Map(r.etats.map(x => [x.id, x.bien])); r.etats.forEach(x => { if (es.get(x.ref) !== x.bien || x.ref === x.id) x.ref = null; });
+    payee: x.payee !== false, fournisseur: txt(x.fournisseur, 200), travail: ts.get(x.travail) === x.bien ? x.travail : null, recurrence: rs.has(x.recurrence) ? x.recurrence : null })).filter(aBien);
+  r.etats = table('etats', x => ({ bien: x.bien, type: parmi(x.type, Object.keys(TYPES_ETAT), 'constat'), date: date(x.date) || '2000-01-01', locataire: txt(x.locataire, 200),
+    constats: objets(x.constats).filter(c => id(c.id)).map(c => ({ id: c.id, lieu: txt(c.lieu, 200), texte: txt(c.texte, 1000), retenue: num(c.retenue) })) })).filter(aBien);
   for (const k in b.supprimes || {}) if (id(k) && num(b.supprimes[k])) r.supprimes[k] = b.supprimes[k];
   for (const k in r.listes) if (Array.isArray(b.listes?.[k])) r.listes[k] = [...new Set(b.listes[k].map(x => txt(x, 60).trim()).filter(Boolean))];
   r.modifie = num(b.modifie) || 0; r.exporte = num(b.exporte) || 0;
@@ -97,12 +87,30 @@ export function pose(table, objet) {
 export function supprime(table, i) {
   const t = Date.now(), ote = (k, garde) => { base[k] = base[k].filter(x => garde(x) || (base.supprimes[x.id] = t, false)); };
   ote(table, x => x.id !== i);
-  if (table === 'biens') for (const k of ['depenses', 'travaux', 'etats']) ote(k, x => x.bien !== i);
+  if (table === 'biens') for (const k of TABLES.slice(1)) ote(k, x => x.bien !== i);
   if (table === 'travaux') for (const d of base.depenses) if (d.travail === i) { d.travail = null; d.maj = t; }
-  if (table === 'etats') for (const e of base.etats) if (e.ref === i) { e.ref = null; e.maj = t; }
+  if (table === 'recurrences') for (const d of base.depenses) if (d.recurrence === i) d.recurrence = null;
   return enregistre();
 }
-export const tousDocs = (b = base) => [...TABLES.flatMap(t => b[t].flatMap(x => x.docs)), ...b.etats.flatMap(e => e.pieces.flatMap(p => p.docs))];
+export const tousDocs = (b = base) => TABLES.flatMap(t => b[t].flatMap(x => x.docs));
+
+// Crée les mouvements échus d'une dépense répétée. L'identifiant vient de la date : deux appareils créent la même fiche,
+// une fiche supprimée ne revient pas, et maj à 1 laisse gagner toute modification faite à la main.
+function cree(r, dates) {
+  let n = 0;
+  for (const d of dates) {
+    const id = `${r.id}-${d.replace(/-/g, '')}`; if (base.supprimes[id] || trouve('depenses', id)) continue;
+    base.depenses.push({ id, maj: 1, bien: r.bien, sens: r.sens, categorie: r.categorie, libelle: r.libelle, fournisseur: r.fournisseur, montant: r.montant, date: d, payee: r.auto, travail: null, recurrence: r.id, notes: '', docs: [] }); n++;
+  }
+  return n;
+}
+export function genere(t = aujourdhui()) {
+  let n = 0, change = false;
+  for (const r of base.recurrences) if (r.jusque < t) { n += cree(r, occurrences(r, r.jusque, t)); r.jusque = t; change = true; }
+  if (change) ecrit(); return n;
+}
+// Un début avancé dans le passé ajoute les mouvements manquants, sans toucher à ceux qui existent.
+export function completeAvant(r, ancienDebut) { return cree(r, occurrences(r, '', ancienDebut).filter(d => d < ancienDebut)); }
 
 export const choixListe = k => [...LISTES[k], ...base.listes[k]];
 export function ajouteChoix(k, nom) {
