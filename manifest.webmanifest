@@ -1,0 +1,14 @@
+{
+  "name": "ImmoBook",
+  "short_name": "ImmoBook",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf0f5",
+  "theme_color": "#1f3f94",
+  "icons": [
+    { "src": "icones/icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

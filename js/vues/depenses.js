@@ -1,0 +1,66 @@
+import { base, trouve, pose, duBien, nouvelId, ajouteChoix } from '../donnees.js';
+import { aujourdhui, bilan, csv, dateCourte, euros, nomMois, parCategorie, parMois, payees } from '../calculs.js';
+import { esc, entete, ajouter, champ, chiffre, jour, zone, puces, choix, options, liste, finForm, supprimer, documents, lecteur, filtreBiens, bienChoisi, champBien, nomBien, sansBien } from '../ui.js';
+
+export const filtre = { an: '', cat: '' };
+export const titreDepense = d => d.libelle || d.categorie || (d.sens === 'recette' ? 'Recette' : 'Dépense');
+export function ligneDepense(d, sansNom) {
+  const retard = d.sens === 'depense' && !d.payee && d.date < aujourdhui();
+  const etat = d.payee ? '' : d.sens === 'recette' ? 'À recevoir' : retard ? 'En retard' : 'À payer';
+  return `<a class="ligne" href="#/d/${d.id}"><span class="corps"><b>${esc(titreDepense(d))}</b><small>${[dateCourte(d.date), sansNom === true ? '' : nomBien(d.bien), d.libelle ? esc(d.categorie) : ''].filter(Boolean).join(' · ')}</small></span>
+  <span class="montant ${d.sens}">${d.sens === 'recette' ? '+ ' : ''}${euros(d.montant)}${etat ? `<small class="${retard ? 'alerte' : ''}">${etat}</small>` : ''}</span></a>`;
+}
+export const repartition = l => `<ul class="parts">${l.map(c => `<li><span>${esc(c.nom)}</span><b>${euros(c.total)}</b><i style="width:${Math.max(1, c.total / l[0].total * 100).toFixed(1)}%"></i></li>`).join('')}</ul>`;
+
+const selection = () => duBien('depenses', bienChoisi()).filter(d => (!filtre.an || d.date.startsWith(filtre.an)) && (!filtre.cat || d.categorie === filtre.cat));
+export function vueDepenses() {
+  const tete = entete('Dépenses', '', base.biens.length ? ajouter('#/d/nouveau', 'Ajouter une dépense') : '');
+  if (!base.biens.length) return tete + sansBien('des dépenses');
+  const tout = duBien('depenses', bienChoisi()), ans = [...new Set([aujourdhui().slice(0, 4), ...tout.map(d => d.date.slice(0, 4))])].sort().reverse(), cats = [...new Set(tout.map(d => d.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  if (filtre.an && !ans.includes(filtre.an)) filtre.an = ''; if (filtre.cat && !cats.includes(filtre.cat)) filtre.cat = '';
+  const ops = selection(), b = bilan(ops), parts = parCategorie(payees(ops));
+  return tete + filtreBiens() + (tout.length ? `<div class="duo filtres">${choix('Année', 'an', [['', 'Toutes'], ...ans.map(a => [a, a])], filtre.an, 'data-filtre="an"')}${choix('Catégorie', 'cat', [['', 'Toutes'], ...cats.map(c => [c, c])], filtre.cat, 'data-filtre="cat"')}</div>
+  <section class="total"><p>Dépensé</p><strong>${euros(b.depense)}</strong>${b.recette || b.aPayer ? `<p class="deux">${b.aPayer ? `<span>À payer <b>${euros(b.aPayer)}</b></span>` : ''}${b.recette ? `<span>Recettes <b>${euros(b.recette)}</b></span><span>Solde <b>${euros(b.solde)}</b></span>` : ''}</p>` : ''}</section>
+  <div class="colonnes"><div>${parts.length > 1 ? `<h2>Par catégorie</h2><section class="bloc">${repartition(parts)}</section>` : ''}
+  ${ops.length ? '<button class="bouton" data-act="csv">Exporter cette liste pour Numbers ou Excel</button>' : ''}</div>
+  <div>${ops.length ? parMois(ops).map(m => `<h2 class="mois">${nomMois(m.mois)}</h2><div class="bloc serre">${m.ops.map(d => ligneDepense(d)).join('')}</div>`).join('') : '<p class="vide">Aucun mouvement avec ces filtres.</p>'}</div></div>`
+    : '<div class="vide"><p>Aucune dépense enregistrée.</p><a class="bouton plein" href="#/d/nouveau">Ajouter une dépense</a></div>');
+}
+export function fichierCsv() {
+  const l = selection().sort((a, b) => a.date.localeCompare(b.date)).map(d => [d.date.split('-').reverse().join('/'), trouve('biens', d.bien).nom, d.sens === 'recette' ? 'Recette' : 'Dépense', d.categorie, d.libelle, d.fournisseur, String(d.montant).replace('.', ','), d.payee ? 'Oui' : 'Non', trouve('travaux', d.travail)?.titre, d.notes]);
+  return new File([csv([['Date', 'Bien', 'Sens', 'Catégorie', 'Libellé', 'Fournisseur', 'Montant', 'Réglé', 'Travaux', 'Notes'], ...l])], `ImmoBook depenses ${filtre.an || 'toutes'}.csv`, { type: 'text/csv' });
+}
+
+export function vueDepense(i) {
+  const d = trouve('depenses', i); if (!d) return null;
+  const t = trouve('travaux', d.travail), r = d.sens === 'recette', dt = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  return entete(titreDepense(d), '#/depenses', `<a class="mini" href="#/d/${i}/modifier">Modifier</a>`) + `<section class="total"><p>${dateCourte(d.date)}</p><strong>${r ? '+ ' : ''}${euros(d.montant)}</strong></section>
+  ${d.payee ? '' : `<button class="bouton plein" data-act="regle" data-id="${i}">${r ? 'Marquer comme reçue' : 'Marquer comme payée'}</button>`}
+  <section class="bloc"><dl class="compte">${dt('Bien', `<a href="#/b/${d.bien}">${esc(trouve('biens', d.bien).nom)}</a>`)}${dt('Catégorie', esc(d.categorie))}${dt(r ? 'Versé par' : 'Payé à', esc(d.fournisseur))}${dt('Travaux', t && `<a href="#/t/${t.id}">${esc(t.titre)}</a>`)}${dt('Règlement', d.payee ? (r ? 'Reçue' : 'Payée') : (r ? 'À recevoir' : 'À payer'))}</dl></section>
+  ${d.notes ? `<p class="bloc texte">${esc(d.notes)}</p>` : ''}${documents(d, 'depenses', 'Factures et photos')}
+  <a class="bouton" href="#/d/nouveau?copie=${i}">Dupliquer à une autre date</a>`;
+}
+export const optionsTravaux = (b, val) => options([['', 'Aucun'], ...duBien('travaux', b || '-').map(t => [t.id, t.titre])], val);
+export function formDepense(i, q) {
+  const d = trouve('depenses', i); if (!d && i !== 'nouveau') return null;
+  if (!base.biens.length) return entete('Nouvelle dépense', '#/depenses') + sansBien('une dépense');
+  const c = trouve('depenses', q.get('copie')), t = trouve('travaux', q.get('t'));
+  const x = d || (c ? { ...c, date: aujourdhui() } : { sens: 'depense', payee: true, date: aujourdhui(), bien: t?.bien || trouve('biens', q.get('b'))?.id || bienChoisi(), travail: t?.id, categorie: t ? 'Travaux' : '', fournisseur: t?.artisan });
+  const bien = base.biens.length === 1 ? base.biens[0].id : x.bien, r = x.sens === 'recette';
+  return entete(d ? 'Modifier' : 'Nouvelle dépense', d ? `#/d/${i}` : c ? `#/d/${c.id}` : t ? `#/t/${t.id}` : '#/depenses') + `<form data-form="depense" data-id="${d?.id || ''}">
+  ${puces('Sens', 'sens', [['depense', 'Dépense'], ['recette', 'Recette']], x.sens)}
+  <div class="duo">${chiffre('Montant (€)', 'montant', x.montant, 'required')}${jour('Date', 'date', x.date, 'required')}</div>
+  ${champBien(x.bien)}${liste('Catégorie', 'dep', 'dep', r ? '' : x.categorie)}${liste('Catégorie', 'rec', 'rec', r ? x.categorie : '')}
+  ${puces('Règlement', 'payee', [['1', 'Réglé'], ['0', 'À régler']], x.payee ? '1' : '0')}
+  ${champ('Libellé (facultatif)', 'libelle', x.libelle, 'maxlength="200" placeholder="Chaudière, 2e appel de fonds…"')}${champ('Artisan, magasin ou organisme', 'fournisseur', x.fournisseur, 'maxlength="200"')}
+  <label class="champ travail"><span>Rattacher à des travaux</span><select name="travail">${optionsTravaux(bien, x.travail)}</select></label>${zone('Notes', 'notes', x.notes)}${finForm}
+  ${d ? supprimer('depenses', d.id, 'Supprimer') : '<p class="sous">La facture ou une photo s\'ajoute juste après l\'enregistrement.</p>'}`;
+}
+export function enregistreDepense(f, { id }) {
+  const { t, n } = lecteur(f), montant = n('montant', 'Montant'), sens = t('sens'), k = sens === 'recette' ? 'rec' : 'dep', bien = t('bien');
+  if (!trouve('biens', bien)) throw new Error('Choisir un bien.');
+  if (montant === null) throw new Error('Indiquer le montant.'); if (!t('date')) throw new Error('Indiquer la date.');
+  const d = { id: id || nouvelId(), docs: trouve('depenses', id)?.docs || [], bien, sens, montant, date: t('date'), payee: t('payee') === '1', travail: sens === 'depense' ? t('travail') || null : null,
+    categorie: t(k + 'Autre') ? ajouteChoix(k, t(k + 'Autre')) : t(k), libelle: t('libelle'), fournisseur: t('fournisseur'), notes: t('notes') };
+  pose('depenses', d); return `#/d/${d.id}`;
+}
