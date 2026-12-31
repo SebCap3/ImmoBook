@@ -93,3 +93,6 @@ main:not(.saisie){max-width:1040px;padding-inline:28px}main.saisie{max-width:680
 .colonnes{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;align-items:start}.colonnes>div>:first-child:is(h2),.colonnes>section>h2:first-child{margin-top:14px}
 .pile{grid-template-columns:1fr 1fr}.defile{margin-inline:-28px;padding-inline:28px}#onglets a{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.trier{display:flex;gap:6px;flex:none}.trier .mini{padding:4px 12px}.trier+.montant,.ligne .corps a{text-decoration:none}
+.nom{font:inherit;color:inherit;white-space:normal}h2>.nom{font:inherit;color:inherit;white-space:normal;text-decoration:underline}

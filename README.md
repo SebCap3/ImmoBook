@@ -15,6 +15,7 @@ Commencer la saisie depuis l'icône : Safari et l'application installée ont cha
 - **Dépenses** (`depenses`) : `sens` vaut `depense` ou `recette`. Seules celles qui sont réglées comptent dans les totaux.
 - **Travaux** (`travaux`) : type, réalisés par (`par`), outils utilisés sans achat (`outils`) ; leur coût est la somme des dépenses rattachées.
 - **Achats** : les `articles` d'une dépense (matériaux, outils). Seul le montant de la dépense compte dans les totaux.
+- **À déclarer** (`declarer`) : `oui`, `non` ou vide tant que ce n'est pas décidé. L'application additionne, elle ne juge pas de ce qui est déductible.
 - **Carnet d'adresses** (`contacts`) : magasins, artisans, organismes, communs à tous les biens. Les anciens noms en texte libre y sont repris à la lecture.
 - **Dépenses répétées** (`recurrences`) : les mouvements échus se créent à l'ouverture. Leur identifiant contient la date, pour ne jamais créer deux fois le même.
 - **Échéances** (`echeances`) : complétées à l'affichage par les fins de garantie et les fins de dépenses répétées.

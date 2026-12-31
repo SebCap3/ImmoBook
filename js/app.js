@@ -10,13 +10,14 @@ import * as P from './vues/repetees.js';
 import * as X from './vues/echeances.js';
 import * as S from './vues/suivi.js';
 import * as C from './vues/carnet.js';
+import * as F from './vues/declaration.js';
 import * as R from './vues/reglages.js';
 
 const app = document.getElementById('app'), onglets = document.getElementById('onglets');
 const ONGLETS = [['accueil', 'Accueil'], ['biens', 'Biens'], ['depenses', 'Dépenses'], ['travaux', 'Travaux'], ['etats', 'États']];
-const PARENT = { b: 'biens', d: 'depenses', t: 'travaux', e: 'etats', r: 'depenses', repetees: 'depenses', c: 'travaux', carnet: 'travaux', x: 'accueil', echeances: 'accueil', suivi: 'accueil', reglages: 'accueil' };
+const PARENT = { b: 'biens', d: 'depenses', t: 'travaux', e: 'etats', r: 'depenses', repetees: 'depenses', c: 'travaux', carnet: 'travaux', x: 'accueil', echeances: 'accueil', suivi: 'accueil', declaration: 'depenses', reglages: 'accueil' };
 const FICHES = { b: [B.vueBien, B.formBien], d: [D.vueDepense, D.formDepense], t: [T.vueTravail, T.formTravail], e: [E.vueEtat, E.formEtat], r: [P.vueRepetee, P.formRepetee], x: [X.vueEcheance, X.formEcheance], c: [C.vueContact, C.formContact] };
-const VUES = { accueil: vueAccueil, biens: B.vueBiens, depenses: D.vueDepenses, travaux: T.vueTravaux, etats: E.vueEtats, reglages: R.vueReglages, repetees: P.vueRepetees, echeances: X.vueEcheances, suivi: S.vueSuivi, carnet: C.vueCarnet };
+const VUES = { accueil: vueAccueil, biens: B.vueBiens, depenses: D.vueDepenses, travaux: T.vueTravaux, etats: E.vueEtats, reglages: R.vueReglages, repetees: P.vueRepetees, echeances: X.vueEcheances, suivi: S.vueSuivi, carnet: C.vueCarnet, declaration: F.vueDeclaration };
 const defilements = {};
 let courant = '';
 
@@ -60,6 +61,8 @@ const actions = {
   'ajoute-article': (d, b) => { const z = b.closest('.articles').querySelector('.rangs'); z.insertAdjacentHTML('beforeend', D.rangArticle()); z.lastElementChild.querySelector('input').focus(); },
   'retire-article': (d, b) => { const f = b.closest('form'); b.closest('.article').remove(); D.calculeArticles(f); },
   'retire-choix': d => { retireChoix(d.k, d.n); affiche(); },
+  declare: d => { F.trie(d.ids.split(','), d.v); affiche(); },
+  'csv-declaration': () => Doc.partage(F.fichier()).catch(() => toast("L'export a échoué.")),
   csv: () => Doc.partage(D.fichierCsv()).catch(() => toast("L'export a échoué.")),
   exporte: async (d, b) => {
     const t = b.textContent; b.disabled = true; b.textContent = 'Préparation…';
@@ -108,6 +111,7 @@ app.addEventListener('change', async e => {
   else if (c.dataset.filtre) { D.filtre[c.dataset.filtre] = c.value; affiche(); }
   else if (c.dataset.filtreT) { T.filtre[c.dataset.filtreT] = c.value; affiche(); }
   else if ('suivi' in c.dataset) { S.filtre.an = c.value; affiche(); }
+  else if ('declaration' in c.dataset) { F.filtre.an = c.value; affiche(); }
   else if (c.matches('.ajout-doc') && c.files.length) ajouteDocs(c);
   else if (c.matches('.import') && c.files[0]) { await R.importe(c.files[0], c.dataset.mode); genere(); affiche(); }
   else if (f?.dataset.form === 'depense' && c.name === 'bien') { f.travail.innerHTML = D.optionsTravaux(c.value); devoile(f.travail); }

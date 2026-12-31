@@ -1,4 +1,4 @@
-import { base, trouve, pose, duBien, nouvelId, PAR, ARTICLES } from '../donnees.js';
+import { base, trouve, pose, duBien, nouvelId, PAR, ARTICLES, DECLARER } from '../donnees.js';
 import { aujourdhui, bilan, csv, dateCourte, euros, nomMois, parCategorie, parMois, payees, nombre, prixArticle, totalArticles } from '../calculs.js';
 import { esc, entete, ajouter, champ, chiffre, jour, zone, puces, choix, options, liste, finForm, supprimer, documents, lecteur, filtreBiens, bienChoisi, champBien, nomBien, sansBien, versListe, champContact, choixPlus, adresse, icone } from '../ui.js';
 import { actives, fixes } from './repetees.js';
@@ -26,13 +26,14 @@ export function vueDepenses() {
   return tete + filtreBiens() + versListe('#/repetees', 'repete', 'Dépenses répétées', rep.length ? `${rep.length} en cours · ${euros(fixe)} de dépenses fixes par mois` : 'Prêt, assurance, charges, loyer…') + (tout.length ? `<div class="duo filtres">${choix('Année', 'an', [['', 'Toutes'], ...ans.map(a => [a, a])], filtre.an, 'data-filtre="an"')}${choix('Catégorie', 'cat', [['', 'Toutes'], ...cats.map(c => [c, c])], filtre.cat, 'data-filtre="cat"')}</div>
   <section class="total"><p>Dépensé</p><strong>${euros(b.depense)}</strong>${b.recette || b.aPayer ? `<p class="deux">${b.aPayer ? `<span>À payer <b>${euros(b.aPayer)}</b></span>` : ''}${b.recette ? `<span>Recettes <b>${euros(b.recette)}</b></span><span>Solde <b>${euros(b.solde)}</b></span>` : ''}</p>` : ''}</section>
   <div class="colonnes"><div>${parts.length > 1 ? `<h2>Par catégorie</h2><section class="bloc">${repartition(parts)}</section>` : ''}
-  ${ops.length ? '<button class="bouton" data-act="csv">Exporter cette liste pour Numbers ou Excel</button>' : ''}${versListe('#/carnet', 'carnet', "Carnet d'adresses", 'Magasins, artisans, organismes')}</div>
+  ${ops.length ? '<button class="bouton" data-act="csv">Exporter cette liste pour Numbers ou Excel</button>' : ''}${versListe('#/carnet', 'carnet', "Carnet d'adresses", 'Magasins, artisans, organismes')}${versListe('#/declaration', 'etats', 'Récapitulatif à déclarer', 'Par année et par bien loué')}</div>
   <div>${ops.length ? parMois(ops).map(m => `<h2 class="mois">${nomMois(m.mois)}</h2><div class="bloc serre">${m.ops.map(d => ligneDepense(d)).join('')}</div>`).join('') : '<p class="vide">Aucun mouvement avec ces filtres.</p>'}</div></div>`
     : '<div class="vide"><p>Aucune dépense enregistrée.</p><a class="bouton plein" href="#/d/nouveau">Ajouter une dépense</a></div>');
 }
-export function fichierCsv() {
-  const l = selection().sort((a, b) => a.date.localeCompare(b.date)).map(d => { const c = trouve('contacts', d.contact), t = trouve('travaux', d.travail); return [d.date.split('-').reverse().join('/'), trouve('biens', d.bien).nom, d.sens === 'recette' ? 'Recette' : 'Dépense', d.categorie, d.libelle, c?.nom, c && adresse(c), c?.siret, String(d.montant).replace('.', ','), d.payee ? 'Oui' : 'Non', t?.titre, t?.type, PAR[t?.par], d.articles.map(a => `${a.nom} x ${String(a.qte).replace('.', ',')}${a.prix === null ? '' : ` = ${euros(prixArticle(a))}`}`).join(' / '), d.docs.length || '', d.notes]; });
-  return new File([csv([['Date', 'Bien', 'Sens', 'Catégorie', 'Libellé', 'Magasin, artisan ou organisme', 'Adresse', 'SIRET', 'Montant', 'Réglé', 'Travaux', 'Type de travaux', 'Réalisé par', 'Articles', 'Justificatifs', 'Notes'], ...l])], `ImmoBook depenses ${filtre.an || 'toutes'}.csv`, { type: 'text/csv' });
+export const fichierCsv = () => tableur(selection(), `ImmoBook depenses ${filtre.an || 'toutes'}.csv`);
+export function tableur(ops, fichier) {
+  const l = [...ops].sort((a, b) => a.date.localeCompare(b.date)).map(d => { const c = trouve('contacts', d.contact), t = trouve('travaux', d.travail); return [d.date.split('-').reverse().join('/'), trouve('biens', d.bien).nom, d.sens === 'recette' ? 'Recette' : 'Dépense', d.categorie, d.libelle, c?.nom, c && adresse(c), c?.siret, String(d.montant).replace('.', ','), d.payee ? 'Oui' : 'Non', t?.titre, t?.type, PAR[t?.par], d.articles.map(a => `${a.nom} x ${String(a.qte).replace('.', ',')}${a.prix === null ? '' : ` = ${euros(prixArticle(a))}`}`).join(' / '), d.docs.length || '', DECLARER[d.declarer], d.notes]; });
+  return new File([csv([['Date', 'Bien', 'Sens', 'Catégorie', 'Libellé', 'Magasin, artisan ou organisme', 'Adresse', 'SIRET', 'Montant', 'Réglé', 'Travaux', 'Type de travaux', 'Réalisé par', 'Articles', 'Justificatifs', 'À déclarer', 'Notes'], ...l])], fichier, { type: 'text/csv' });
 }
 
 export function vueDepense(i) {
@@ -40,7 +41,7 @@ export function vueDepense(i) {
   const t = trouve('travaux', d.travail), r = d.sens === 'recette', dt = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
   return entete(titreDepense(d), '#/depenses', `<a class="mini" href="#/d/${i}/modifier">Modifier</a>`) + `<section class="total"><p>${dateCourte(d.date)}</p><strong>${r ? '+ ' : ''}${euros(d.montant)}</strong></section>
   ${d.payee ? '' : `<button class="bouton plein" data-act="regle" data-id="${i}">${r ? 'Marquer comme reçue' : 'Marquer comme payée'}</button>`}
-  <section class="bloc"><dl class="compte">${dt('Bien', `<a href="#/b/${d.bien}">${esc(trouve('biens', d.bien).nom)}</a>`)}${dt('Catégorie', esc(d.categorie))}${dt(r ? 'Versé par' : 'Payé à', lienContact(d.contact))}${dt('Travaux', t && `<a href="#/t/${t.id}">${esc(t.titre)}</a>`)}${dt('Type de travaux', esc(t?.type))}${dt('Réalisé par', PAR[t?.par])}${dt('Répétition', d.recurrence && `<a href="#/r/${d.recurrence}">Voir la dépense répétée</a>`)}${dt('Règlement', d.payee ? (r ? 'Reçue' : 'Payée') : (r ? 'À recevoir' : 'À payer'))}</dl></section>
+  <section class="bloc"><dl class="compte">${dt('Bien', `<a href="#/b/${d.bien}">${esc(trouve('biens', d.bien).nom)}</a>`)}${dt('Catégorie', esc(d.categorie))}${dt(r ? 'Versé par' : 'Payé à', lienContact(d.contact))}${dt('Travaux', t && `<a href="#/t/${t.id}">${esc(t.titre)}</a>`)}${dt('Type de travaux', esc(t?.type))}${dt('Réalisé par', PAR[t?.par])}${dt('Répétition', d.recurrence && `<a href="#/r/${d.recurrence}">Voir la dépense répétée</a>`)}${dt('Règlement', d.payee ? (r ? 'Reçue' : 'Payée') : (r ? 'À recevoir' : 'À payer'))}${dt('À déclarer', DECLARER[d.declarer])}</dl></section>
   ${d.articles.length ? `<h2>Articles</h2><div class="bloc serre">${d.articles.map(a => ligneArticle(a)).join('')}</div>` : ''}${d.notes ? `<p class="bloc texte">${esc(d.notes)}</p>` : ''}${documents(d, 'depenses', 'Factures et photos')}
   <a class="bouton" href="#/d/nouveau?copie=${i}">Dupliquer à une autre date</a>`;
 }
@@ -74,7 +75,7 @@ export function formDepense(i, q) {
   ${puces('Règlement', 'payee', [['1', 'Réglé'], ['0', 'À régler']], x.payee ? '1' : '0')}
   ${champ('Libellé (facultatif)', 'libelle', x.libelle, 'maxlength="200" placeholder="Chaudière, 2e appel de fonds…"')}${champContact('Magasin, artisan ou organisme', x.contact, r || (t && !achat) ? 'artisan' : 'magasin')}
   <div class="travail"><label class="champ"><span>Rattacher à des travaux</span><select name="travail" data-plus>${optionsTravaux(bien, x.travail)}</select></label><div class="plus" hidden>${champ('Travaux', 'nvTitre', '', 'maxlength="200" placeholder="Repeindre le séjour…"')}${liste('Type de travaux', 'nvType', 'tra', '')}${choix('Réalisés par', 'nvPar', [['', 'Choisir…'], ...Object.entries(PAR)], '')}</div>
-  <fieldset class="champ articles"><legend>Matériaux et outils achetés</legend><div class="rangs">${(x.articles.length ? x.articles : achat ? [undefined] : []).map(a => rangArticle(a)).join('')}</div><p class="sous somme-articles"></p><button type="button" class="bouton" data-act="ajoute-article">${icone('plus')}Ajouter un article</button></fieldset></div>${zone('Notes', 'notes', x.notes)}${finForm}
+  <fieldset class="champ articles"><legend>Matériaux et outils achetés</legend><div class="rangs">${(x.articles.length ? x.articles : achat ? [undefined] : []).map(a => rangArticle(a)).join('')}</div><p class="sous somme-articles"></p><button type="button" class="bouton" data-act="ajoute-article">${icone('plus')}Ajouter un article</button></fieldset></div>${puces('À déclarer', 'declarer', Object.entries(DECLARER), x.declarer || '')}${zone('Notes', 'notes', x.notes)}${finForm}
   ${d ? supprimer('depenses', d.id, 'Supprimer') : '<p class="sous">La facture ou une photo s\'ajoute juste après l\'enregistrement.</p>'}`;
 }
 export function enregistreDepense(f, { id }) {
@@ -85,6 +86,6 @@ export function enregistreDepense(f, { id }) {
   if (nouveau && !t('nvTitre')) throw new Error('Indiquer les nouveaux travaux.');
   const categorie = l(k, k), type = nouveau ? l('nvType', 'tra') : '', qui = contact(); let travail = depense && !nouveau ? t('travail') || null : null;
   if (nouveau) { travail = nouvelId(); pose('travaux', { id: travail, docs: [], bien, titre: t('nvTitre'), type, par: t('nvPar'), piece: '', statut: 'encours', priorite: 'normal', debut: t('date'), fin: '', garantie: '', budget: null, contact: t('nvPar') === 'moi' ? null : qui, outils: [], notes: '' }); }
-  const d = { id: id || nouvelId(), docs: trouve('depenses', id)?.docs || [], recurrence: trouve('depenses', id)?.recurrence || null, bien, sens, montant, date: t('date'), payee: t('payee') === '1', travail, articles, categorie, libelle: t('libelle'), contact: qui, notes: t('notes') };
+  const d = { id: id || nouvelId(), docs: trouve('depenses', id)?.docs || [], recurrence: trouve('depenses', id)?.recurrence || null, bien, sens, montant, date: t('date'), payee: t('payee') === '1', declarer: t('declarer'), travail, articles, categorie, libelle: t('libelle'), contact: qui, notes: t('notes') };
   pose('depenses', d); return `#/d/${d.id}`;
 }

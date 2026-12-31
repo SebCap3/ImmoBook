@@ -74,3 +74,8 @@ test('carnet : les anciens noms deviennent des adresses, sans doublon et de faç
   const c = n.contacts[2].id, f = fusionne({ ...n, depenses: [], contacts: n.contacts.slice(0, 2), supprimes: { [c]: 99 } }, n); assert.ok(f.contacts.some(x => x.id === c)); assert.equal(f.supprimes[c], undefined);
 });
 test('articles', () => { assert.equal(C.totalArticles([{ prix: 39.9, qte: 2 }, { prix: .1, qte: 3 }, { prix: null, qte: 1 }]), 80.1); });
+test('à déclarer : valeur inconnue ou absente = à décider, transmise aux mouvements répétés', async () => {
+  const n = normalise(brut({ depenses: [op({ id: 'a' }), op({ id: 'b', declarer: 'x' }), op({ id: 'c', declarer: 'oui' })] })); assert.deepEqual(n.depenses.map(d => d.declarer), ['', '', 'oui']);
+  const D = await import('../js/donnees.js'); D.remplace(normalise(brut({ recurrences: [{ id: 'q', bien: 'b', montant: 5, debut: '2026-01-10', rythme: 'mois', declarer: 'non' }] }))); D.genere('2026-02-15');
+  assert.deepEqual(D.base.depenses.map(d => d.declarer), ['non', 'non']);
+});

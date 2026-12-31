@@ -10,6 +10,7 @@ export const TYPES_ETAT = { entree: 'Entrée', sortie: 'Sortie', constat: 'Const
 export const PAR = { moi: 'Moi-même', pro: 'Un professionnel', copro: 'La copropriété' };
 export const ORIGINES = { amoi: 'Déjà à moi', loue: 'Loué', prete: 'Emprunté', artisan: "Fourni par l'artisan" };
 export const GENRES = { magasin: 'Magasin', artisan: 'Artisan ou entreprise', organisme: 'Organisme (banque, agence, syndic…)' };
+export const DECLARER = { oui: 'Oui', non: 'Non', '': 'À décider' };
 export const ARTICLES = { materiau: 'Matériau', outil: 'Outil' };
 const LISTES = {
   dep: ['Taxe foncière', 'Charges de copropriété', 'Crédit', 'Assurance', 'Travaux', 'Entretien', 'Équipement', 'Énergie', 'Eau', "Frais d'agence", 'Impôts et taxes'],
@@ -45,11 +46,11 @@ export function normalise(b) {
     outils: objets(x.outils).filter(o => id(o.id) && txt(o.nom)).map(o => ({ id: o.id, nom: txt(o.nom, 200), origine: parmi(o.origine, Object.keys(ORIGINES), 'amoi') })) })).filter(aBien);
   const ts = new Map(r.travaux.map(x => [x.id, x.bien]));
   r.recurrences = table('recurrences', x => ({ bien: x.bien, sens: parmi(x.sens, ['depense', 'recette'], 'depense'), categorie: txt(x.categorie, 60), libelle: txt(x.libelle, 200), contact: id(x.contact), montant: num(x.montant) || 0,
-    rythme: parmi(x.rythme, Object.keys(RYTHMES), 'mois'), debut: date(x.debut) || '2000-01-01', fin: date(x.fin), auto: x.auto !== false, jusque: date(x.jusque) })).filter(aBien);
+    rythme: parmi(x.rythme, Object.keys(RYTHMES), 'mois'), debut: date(x.debut) || '2000-01-01', fin: date(x.fin), auto: x.auto !== false, declarer: parmi(x.declarer, ['oui', 'non'], ''), jusque: date(x.jusque) })).filter(aBien);
   r.echeances = table('echeances', x => ({ bien: x.bien, type: txt(x.type, 60), titre: txt(x.titre, 200), date: date(x.date) || '2000-01-01', rappel: Math.min(3650, num(x.rappel) ?? 30), tous: Math.min(1200, Math.round(num(x.tous) || 0)), fait: date(x.fait) })).filter(aBien);
   const rs = new Set(r.recurrences.map(x => x.id));
   r.depenses = table('depenses', x => ({ bien: x.bien, sens: parmi(x.sens, ['depense', 'recette'], 'depense'), categorie: txt(x.categorie, 60), libelle: txt(x.libelle, 200), montant: num(x.montant) || 0, date: date(x.date) || '2000-01-01',
-    payee: x.payee !== false, contact: id(x.contact), articles: objets(x.articles).filter(a => txt(a.nom)).map(a => ({ nom: txt(a.nom, 200), type: parmi(a.type, Object.keys(ARTICLES), 'materiau'), qte: num(a.qte) ?? 1, prix: num(a.prix) })), travail: ts.get(x.travail) === x.bien ? x.travail : null, recurrence: rs.has(x.recurrence) ? x.recurrence : null })).filter(aBien);
+    payee: x.payee !== false, declarer: parmi(x.declarer, ['oui', 'non'], ''), contact: id(x.contact), articles: objets(x.articles).filter(a => txt(a.nom)).map(a => ({ nom: txt(a.nom, 200), type: parmi(a.type, Object.keys(ARTICLES), 'materiau'), qte: num(a.qte) ?? 1, prix: num(a.prix) })), travail: ts.get(x.travail) === x.bien ? x.travail : null, recurrence: rs.has(x.recurrence) ? x.recurrence : null })).filter(aBien);
   r.etats = table('etats', x => ({ bien: x.bien, type: parmi(x.type, Object.keys(TYPES_ETAT), 'constat'), date: date(x.date) || '2000-01-01', locataire: txt(x.locataire, 200),
     constats: objets(x.constats).filter(c => id(c.id)).map(c => ({ id: c.id, lieu: txt(c.lieu, 200), texte: txt(c.texte, 1000), retenue: num(c.retenue) })) })).filter(aBien);
   r.contacts = table('contacts', x => ({ nom: txt(x.nom, 200) || 'Sans nom', genre: parmi(x.genre, Object.keys(GENRES), 'magasin'), adresse: txt(x.adresse, 400), cp: txt(x.cp, 20), ville: txt(x.ville, 200), tel: txt(x.tel, 40), mail: txt(x.mail, 200), siret: txt(x.siret, 40) }));
@@ -122,7 +123,7 @@ function cree(r, dates) {
   let n = 0;
   for (const d of dates) {
     const id = `${r.id}-${d.replace(/-/g, '')}`; if (base.supprimes[id] || trouve('depenses', id)) continue;
-    base.depenses.push({ id, maj: 1, bien: r.bien, sens: r.sens, categorie: r.categorie, libelle: r.libelle, contact: r.contact, articles: [], montant: r.montant, date: d, payee: r.auto, travail: null, recurrence: r.id, notes: '', docs: [] }); n++;
+    base.depenses.push({ id, maj: 1, bien: r.bien, sens: r.sens, categorie: r.categorie, libelle: r.libelle, contact: r.contact, articles: [], montant: r.montant, date: d, payee: r.auto, declarer: r.declarer, travail: null, recurrence: r.id, notes: '', docs: [] }); n++;
   }
   return n;
 }
@@ -133,6 +134,9 @@ export function genere(t = aujourdhui()) {
 }
 // Un début avancé dans le passé ajoute les mouvements manquants, sans toucher à ceux qui existent.
 export function completeAvant(r, ancienDebut) { return cree(r, occurrences(r, '', ancienDebut).filter(d => d < ancienDebut)); }
+
+// Applique un choix à plusieurs mouvements en un seul enregistrement.
+export function declare(ops, v) { const t = Date.now(); for (const d of ops) { d.declarer = v; d.maj = t; } enregistre(); }
 
 export const choixListe = k => [...LISTES[k], ...base.listes[k]];
 export function ajouteChoix(k, nom) {

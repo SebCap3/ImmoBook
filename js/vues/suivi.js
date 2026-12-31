@@ -1,7 +1,7 @@
 // Suivi global : tous les biens côte à côte, loués et occupés séparés.
 import { base, duBien } from '../donnees.js';
 import { aujourdhui, bilan, euros, parCategorie, payees, pourcent, rendement } from '../calculs.js';
-import { esc, entete, estLoue, choix } from '../ui.js';
+import { esc, entete, estLoue, choix, versListe } from '../ui.js';
 import { repartition } from './depenses.js';
 import { fixes } from './repetees.js';
 
@@ -20,6 +20,7 @@ export function vueSuivi() {
   <section class="total"><p>Dépensé, tous biens confondus</p><strong>${euros(b.depense)}</strong><p class="deux"><span>Recettes <b>${euros(b.recette)}</b></span><span>Solde <b>${euros(b.solde)}</b></span></p></section>
   <section class="bloc"><table><thead><tr><th scope="col"><span class="cache">Bien</span></th><th scope="col">Dépenses</th><th scope="col">Recettes</th><th scope="col">Solde</th></tr></thead>${groupes.map(([nom, l]) => `<tbody><tr class="groupe"><th colspan="4" scope="colgroup">${nom}</th></tr>${l.map(x => rang(esc(x.nom), de([x]), `#/b/${x.id}`)).join('')}${l.length > 1 ? rang('Total', de(l)) : ''}</tbody>`).join('')}</table></section>
   <div class="colonnes"><div>${loues.length ? `<h2>Rendement des biens loués</h2><section class="bloc"><dl class="compte">${loues.map(([x, r]) => `<dt><a href="#/b/${x.id}">${esc(x.nom)}</a></dt><dd>${!r ? 'Aucun loyer enregistré' : r.brut === null ? "Prix d'achat à renseigner" : r.net === null ? `${pourcent(r.brut)} brut estimé` : `<b>${pourcent(r.net)} net</b><small>${pourcent(r.brut)} brut</small>`}</dd>`).join('')}</dl></section><p class="sous">Sur les 12 derniers mois. Le net retire toutes les dépenses, travaux compris, sauf le crédit. Avant impôts sur les loyers.</p>` : ''}
+  ${versListe('#/declaration', 'etats', 'Récapitulatif à déclarer', 'Par année et par bien loué')}
   <h2>Chaque mois, en moyenne</h2><section class="bloc"><dl class="compte"><dt>Dépenses fixes</dt><dd>${euros(fixes(''))}</dd><dt>Recettes fixes</dt><dd>${euros(fixes('', 'recette'))}</dd></dl><p class="sous lien"><a href="#/repetees">Voir les dépenses répétées</a></p></section></div>
   <div>${b.depense ? `<h2>Dépenses par catégorie</h2><section class="bloc">${repartition(parCategorie(payees(ops)))}</section>` : ''}</div></div>`;
 }
