@@ -1,5 +1,5 @@
 // Dates à surveiller. S'y ajoutent d'elles-mêmes les fins de garantie des travaux et les fins de dépenses répétées.
-import { base, trouve, pose, duBien, nouvelId, ajouteChoix, enregistre } from '../donnees.js';
+import { base, trouve, pose, duBien, nouvelId, enregistre } from '../donnees.js';
 import { aujourdhui, dateCourte, reporte, urgence } from '../calculs.js';
 import { esc, entete, ajouter, champ, jour, zone, choix, liste, finForm, supprimer, documents, lecteur, filtreBiens, bienChoisi, champBien, nomBien, sansBien } from '../ui.js';
 import { titreRepetee } from './repetees.js';
@@ -44,8 +44,8 @@ export function formEcheance(i, q) {
   ${jour('Date', 'date', x.date, 'required')}<div class="duo">${choix('Répétition', 'tous', TOUS, String(x.tous))}${choix("Afficher sur l'accueil", 'rappel', RAPPELS, String(x.rappel))}</div>${zone('Notes', 'notes', x.notes)}${finForm}${e ? supprimer('echeances', e.id, 'Supprimer') : ''}`;
 }
 export function enregistreEcheance(f, { id }) {
-  const { t } = lecteur(f), av = trouve('echeances', id); if (!trouve('biens', t('bien'))) throw new Error('Choisir un bien.'); if (!t('date')) throw new Error('Indiquer la date.');
-  const type = t('typeAutre') ? ajouteChoix('ech', t('typeAutre')) : t('type'); if (!type && !t('titre')) throw new Error('Choisir un type ou écrire une précision.');
+  const { t, l } = lecteur(f), av = trouve('echeances', id); if (!trouve('biens', t('bien'))) throw new Error('Choisir un bien.'); if (!t('date')) throw new Error('Indiquer la date.');
+  const type = l('type', 'ech'); if (!type && !t('titre')) throw new Error('Choisir un type ou écrire une précision.');
   const e = { id: id || nouvelId(), docs: av?.docs || [], bien: t('bien'), type, titre: t('titre'), date: t('date'), tous: +t('tous'), rappel: +t('rappel'), notes: t('notes'), fait: av && av.date === t('date') ? av.fait : '' };
   pose('echeances', e); return `#/x/${e.id}`;
 }

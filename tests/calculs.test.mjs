@@ -66,3 +66,11 @@ test('mouvements répétés : créés une seule fois, jamais après suppression'
   const f = fusionne(autre, D.base); assert.deepEqual(f.depenses.map(d => d.id).sort(), ['r-20260110', 'r-20260310']); assert.equal(f.depenses.find(d => d.id === 'r-20260310').payee, true);
   assert.equal(D.genere('2026-04-10'), 1);
 });
+test('carnet : les anciens noms deviennent des adresses, sans doublon et de façon stable', () => {
+  const b = brut({ travaux: [{ id: 't', bien: 'b', titre: 'x', artisan: 'Dupont', tel: '06 1' }], depenses: [op({ id: 'd1', fournisseur: ' dupont ' }), op({ id: 'd2', fournisseur: 'Leroy' }), op({ id: 'd3' })], recurrences: [{ id: 'r', bien: 'b', fournisseur: 'Banque' }] });
+  const n = normalise(b); assert.deepEqual(n.contacts.map(c => [c.nom, c.genre, c.tel]), [['Dupont', 'artisan', '06 1'], ['Banque', 'organisme', ''], ['Leroy', 'magasin', '']]);
+  assert.equal(n.depenses[0].contact, n.travaux[0].contact); assert.equal(n.depenses[2].contact, null);
+  assert.deepEqual(normalise(JSON.parse(JSON.stringify(n))), n); assert.equal(fusionne(n, normalise(b)).contacts.length, 3);
+  const c = n.contacts[2].id, f = fusionne({ ...n, depenses: [], contacts: n.contacts.slice(0, 2), supprimes: { [c]: 99 } }, n); assert.ok(f.contacts.some(x => x.id === c)); assert.equal(f.supprimes[c], undefined);
+});
+test('articles', () => { assert.equal(C.totalArticles([{ prix: 39.9, qte: 2 }, { prix: .1, qte: 3 }, { prix: null, qte: 1 }]), 80.1); });

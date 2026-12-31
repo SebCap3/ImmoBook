@@ -77,6 +77,9 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left;display
 .puces input:checked+span,.puces [aria-pressed=true]{background:var(--encre);color:var(--fond);border-color:var(--encre)}.puces input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
 .defile{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 12px;padding-inline:16px;scrollbar-width:none}.defile button{flex:none}
 form:has([name=sens][value=depense]:checked) .liste-rec,form:has([name=sens][value=recette]:checked) :is(.liste-dep,.travail){display:none}
+form:has([name=par][value=moi]:checked) .contact,form:not(:has([name=par][value=copro]:checked)) .si-copro{display:none}
+.plus{border-left:3px solid var(--accent);padding-left:14px;margin:0 0 16px}.plus>.champ:last-child,.plus>.duo:last-child .champ{margin-bottom:0}
+.article{background:var(--feuille);border-radius:12px;padding:14px 14px 0;margin-bottom:10px;overflow:hidden}.nomtype{grid-template-columns:3fr 2fr}.bloc .nomtype{grid-template-columns:1fr 1fr}.bouton+.vers,.colonnes+.vers,.vide+.vers{margin-top:16px}.duo.prix{grid-template-columns:2fr 3fr 44px}.prix .croix{margin:0 -8px 16px 0;align-self:end}.article input,.article select{background-color:var(--fond)}.article .champ>span{font-size:15px}.articles .bouton svg{width:20px;margin-right:6px}.compte dd small a{color:var(--accent)}
 .erreur{color:var(--brique);font-weight:600}.erreur:empty{display:none}
 /* Onglets */
 #onglets{position:fixed;inset:auto 0 0;z-index:10;display:grid;grid-template-columns:repeat(5,minmax(0,120px));justify-content:center;height:var(--pied);padding:0 4px env(safe-area-inset-bottom);background:var(--feuille);border-top:1px solid var(--trait)}

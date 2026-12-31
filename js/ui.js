@@ -1,4 +1,4 @@
-import { base, choixListe, trouve } from './donnees.js';
+import { base, choixListe, trouve, ajouteChoix, pose, nouvelId, GENRES } from './donnees.js';
 import { nombre } from './calculs.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -9,6 +9,7 @@ const TRACES = {
   travaux: '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.700-1.200L17 8.500l.5 2 2 .5 1.700-3.200a4.500 4.500 0 0 1-6.200 5L8 20a2.100 2.100 0 0 1-3-3l7.300-7a4.500 4.500 0 0 1 2.200-3.500z"/>',
   etats: '<path d="M9 4.500H6V21h12V4.500h-3M9 3h6v3.500H9zM9 13.500l2.200 2.200L15.500 11"/>',
   echeances: '<path d="M5 5.500h14V20H5zM5 10h14M9 3v4M15 3v4M12 13v2.500l1.800 1"/>', repete: '<path d="M5 11a7 7 0 0 1 12.500-3.500L19 9M19 4.500V9h-4.500M19 13a7 7 0 0 1-12.500 3.500L5 15M5 19.500V15h4.500"/>', suite: '<path d="m10 5 7 7-7 7"/>',
+  carnet: '<path d="M6 3.500h13v17H6zM4 8h3M4 12h3M4 16h3M12.500 11.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4M9.500 16c.5-2 5.500-2 6 0"/>',
   reglages: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/>',
   retour: '<path d="m14 5-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   photo: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6"/>', pdf: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
@@ -39,18 +40,39 @@ export const choix = (lib, nom, l, val, attrs = '') => `<label class="champ"><sp
 export const puces = (lib, nom, l, val, type = 'radio') => `<fieldset class="champ ch-${nom}"><legend>${lib}</legend><div class="puces">${
   l.map(([v, t]) => `<label><input type="${type}" name="${nom}" value="${esc(v)}" ${(type === 'radio' ? v === val : val.includes(v)) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div></fieldset>`;
 export const paires = o => Array.isArray(o) ? o.map(x => [x, x]) : Object.entries(o);
+// Menu déroulant dont le dernier choix, « + », dévoile de quoi créer une nouvelle entrée.
+export const choixPlus = (lib, nom, l, val, texte, contenu) => `${choix(lib, nom, [...l, ['+', texte]], val, 'data-plus')}<div class="plus" hidden>${contenu}</div>`;
 // Liste que l'on peut compléter soi-même. Une valeur retirée de la liste reste proposée si la fiche l'utilise.
 export const liste = (lib, nom, k, val) => {
   const c = choixListe(k); if (val && !c.includes(val)) c.push(val);
-  return `<div class="liste-${k}">${puces(lib, nom, paires(c), val)}${champ('Autre (sera ajouté à la liste)', nom + 'Autre', '', 'maxlength="60"')}</div>`;
+  return `<div class="liste-${k}">${choixPlus(lib, nom, [['', 'Choisir…'], ...paires(c)], val, 'Autre…', champ('Nouveau choix (gardé pour la suite)', nom + 'Autre', '', 'maxlength="60"'))}</div>`;
 };
+// Magasin, artisan ou organisme du carnet d'adresses, ou création sur place.
+export const champContact = (lib, val, genre) => {
+  const tri = [...base.contacts].sort((a, b) => (b.genre === genre) - (a.genre === genre) || a.nom.localeCompare(b.nom, 'fr'));
+  return `<div class="contact">${choixPlus(lib, 'contact', [['', 'Aucun'], ...tri.map(c => [c.id, c.ville ? `${c.nom}, ${c.ville}` : c.nom])], val, 'Nouvelle adresse…', champsContact({ genre }, 'ct'))}</div>`;
+};
+export const champsContact = (x, p = '') => `${champ('Nom', p + 'nom', x.nom, 'maxlength="200" placeholder="Leroy Merlin, Dupont Plomberie…"')}${choix('Genre', p + 'genre', paires(GENRES), x.genre)}${champ('Adresse', p + 'adresse', x.adresse, 'maxlength="400"')}<div class="duo cpville">${champ('Code postal', p + 'cp', x.cp, 'maxlength="20" inputmode="numeric"')}${champ('Ville', p + 'ville', x.ville, 'maxlength="200"')}</div>
+  <div class="duo">${champ('Téléphone', p + 'tel', x.tel, 'type="tel" maxlength="40"')}${champ('SIRET', p + 'siret', x.siret, 'maxlength="40" inputmode="numeric"')}</div>`;
+export const adresse = c => [c.adresse, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+export const lienTel = tel => `<a href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">${esc(tel)}</a>`;
 export const finForm = '<p class="erreur" role="alert"></p><button class="bouton plein">Enregistrer</button></form>';
 export const supprimer = (table, id, texte) => `<button class="bouton danger" data-act="supprime" data-t="${table}" data-id="${id}">${texte}</button>`;
 
 // Lecture d'un formulaire
 export const lecteur = f => {
   const t = k => String(f.get(k) || '').trim();
-  return { t, n: (k, lib) => { if (t(k) && nombre(t(k)) === null) throw new Error(`${lib} : nombre attendu.`); return nombre(t(k)); } };
+  return { t, n: (k, lib) => { if (t(k) && nombre(t(k)) === null) throw new Error(`${lib} : nombre attendu.`); return nombre(t(k)); },
+    // Valeur d'une liste, ajoutée à la liste si elle est nouvelle.
+    l: (nom, k) => { if (t(nom) !== '+') return t(nom); if (!t(nom + 'Autre')) throw new Error('Écrire le nouveau choix de la liste.'); return ajouteChoix(k, t(nom + 'Autre')); },
+    // À appeler en dernier : crée l'adresse si besoin, ou reprend celle qui porte déjà ce nom dans cette ville.
+    contact: () => {
+      if (t('contact') !== '+') return trouve('contacts', t('contact'))?.id || null;
+      if (!t('ctnom')) throw new Error('Indiquer le nom du magasin, artisan ou organisme.');
+      const bas = s => s.toLowerCase(), deja = base.contacts.find(c => bas(c.nom) === bas(t('ctnom')) && bas(c.ville) === bas(t('ctville')) && bas(c.adresse) === bas(t('ctadresse'))); if (deja) return deja.id;
+      const c = { id: nouvelId(), mail: '', notes: '', docs: [] }; for (const k of ['nom', 'genre', 'adresse', 'cp', 'ville', 'tel', 'siret']) c[k] = t('ct' + k);
+      pose('contacts', c); return c.id;
+    } };
 };
 
 export const versListe = (href, ico, titre, sous) => `<a class="carte vers" href="${href}">${icone(ico)}<span class="corps"><b>${titre}</b><small>${sous}</small></span>${icone('suite')}</a>`;

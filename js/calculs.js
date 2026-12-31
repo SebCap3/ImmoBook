@@ -20,6 +20,9 @@ export const euros = n => {
 // Additionne en centimes pour éviter les 0,30000000000000004.
 export const somme = l => l.reduce((t, d) => t + Math.round((d.montant || 0) * 100), 0) / 100;
 
+export const prixArticle = a => Math.round((a.prix || 0) * (a.qte ?? 1) * 100) / 100;
+export const totalArticles = l => somme(l.map(a => ({ montant: prixArticle(a) })));
+
 export const payees = (ops, sens = 'depense') => ops.filter(o => o.sens === sens && o.payee);
 export function bilan(ops) {
   const depense = somme(payees(ops)), recette = somme(payees(ops, 'recette'));

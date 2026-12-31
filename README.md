@@ -13,7 +13,9 @@ Commencer la saisie depuis l'icône : Safari et l'application installée ont cha
 
 - **Biens** : tout le reste s'y rattache. Supprimer un bien supprime ses fiches.
 - **Dépenses** (`depenses`) : `sens` vaut `depense` ou `recette`. Seules celles qui sont réglées comptent dans les totaux.
-- **Travaux** (`travaux`) : leur coût est la somme des dépenses rattachées.
+- **Travaux** (`travaux`) : type, réalisés par (`par`), outils utilisés sans achat (`outils`) ; leur coût est la somme des dépenses rattachées.
+- **Achats** : les `articles` d'une dépense (matériaux, outils). Seul le montant de la dépense compte dans les totaux.
+- **Carnet d'adresses** (`contacts`) : magasins, artisans, organismes, communs à tous les biens. Les anciens noms en texte libre y sont repris à la lecture.
 - **Dépenses répétées** (`recurrences`) : les mouvements échus se créent à l'ouverture. Leur identifiant contient la date, pour ne jamais créer deux fois le même.
 - **Échéances** (`echeances`) : complétées à l'affichage par les fins de garantie et les fins de dépenses répétées.
 - **États des lieux** (`etats`) : documents de l'agence, comparés côte à côte, avec les différences relevées (`constats`).
