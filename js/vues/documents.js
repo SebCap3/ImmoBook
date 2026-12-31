@@ -41,6 +41,8 @@ export function optionsCible(b, val) {
 const champType = val => { const l = choixListe('doc').filter(x => x !== EDL || val === EDL); if (val && !l.includes(val)) l.push(val); return choixPlus('Type de document', 'cat', l.map(x => [x, x]), val, 'Nouveau type…', champ('Nom du nouveau type', 'catAutre', '', 'maxlength="60"')); };
 const champCible = (b, val) => `<label class="champ"><span>Rattacher à</span><select name="cible">${optionsCible(b, val)}</select></label>`;
 const lisCible = v => { const [t, i] = v.split(':'), o = Object.hasOwn(FICHES, t) && trouve(t, i); if (!o) throw new Error('Choisir la fiche à laquelle rattacher le document.'); return o; };
+// Un état des lieux a sa propre fiche (date, locataire, comparaison) : il ne se joint pas ailleurs.
+const verifie = (cat, cible) => { if (cat === EDL && !cible.startsWith('etats:')) throw new Error('Pour un état des lieux, passer par la tuile États des lieux.'); return cat; };
 export function formAjout(cat) {
   if (!base.biens.length) return entete('Nouveau document', '#/documents') + sansBien('un document');
   const b = base.biens.length === 1 ? base.biens[0].id : bienChoisi();
@@ -49,7 +51,7 @@ export function formAjout(cat) {
 }
 export async function enregistreAjout(f, _, form) {
   const { t, l } = lecteur(f), fichiers = f.getAll('fichier').filter(x => x.size); if (!fichiers.length) throw new Error('Choisir un fichier ou une photo.'); if (!trouve('biens', t('bien'))) throw new Error('Choisir un bien.');
-  const o = lisCible(t('cible')), cat = l('cat', 'doc'), b = form.querySelector('button.plein'), lib = b.textContent; b.disabled = true;
+  const o = lisCible(t('cible')), cat = verifie(l('cat', 'doc'), t('cible')), b = form.querySelector('button.plein'), lib = b.textContent; b.disabled = true;
   try { for (let i = 0; i < fichiers.length; i++) {
     b.textContent = `Ajout ${i + 1} sur ${fichiers.length}…`;
     try { await ajoute(fichiers[i], o, { cat, date: t('date'), nom: t('nom') && fichiers.length > 1 ? `${t('nom')} (${i + 1})` : t('nom') }); }
@@ -64,6 +66,6 @@ export function formDoc(table, i, di) {
 }
 export function enregistreDoc(f, { t: table, id, doc }) {
   const { t, l } = lecteur(f), o = trouve(table, id), d = o?.docs.find(x => x.id === doc); if (!d) throw new Error("Ce document n'existe plus."); if (!t('nom')) throw new Error('Indiquer un nom.');
-  const vers = lisCible(t('cible')), cat = l('cat', 'doc'); Object.assign(d, { nom: t('nom'), date: t('date'), cat }); enregistre(o); deplace(d, o, vers);
+  const vers = lisCible(t('cible')), cat = verifie(l('cat', 'doc'), t('cible')); Object.assign(d, { nom: t('nom'), date: t('date'), cat }); enregistre(o); deplace(d, o, vers);
   return cat === EDL ? '#/etats' : lien(cat);
 }
