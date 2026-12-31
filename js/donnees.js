@@ -16,19 +16,20 @@ const LISTES = {
   dep: ['Taxe foncière', 'Charges de copropriété', 'Crédit', 'Assurance', 'Travaux', 'Entretien', 'Équipement', 'Énergie', 'Eau', "Frais d'agence", 'Impôts et taxes'],
   rec: ['Loyer', 'Charges locatives', 'Dépôt de garantie', 'Aide ou subvention', 'Remboursement'],
   ech: ['Diagnostic', 'Assurance', 'Entretien de la chaudière', 'Fin de bail', 'Révision du loyer', 'Ramonage'],
+  doc: ['États des lieux', 'Factures', 'Devis', 'Baux et contrats', 'Diagnostics', 'Assurances', 'Actes et notaire', 'Copropriété', 'Photos', 'Autres'],
   tra: ['Peinture et papier peint', 'Plomberie', 'Électricité', 'Chauffage et climatisation', 'Menuiserie', 'Portes et fenêtres', 'Sols', 'Murs, cloisons et plafonds', 'Isolation', 'Ventilation', 'Cuisine', 'Salle de bain', 'Toiture', 'Façade', 'Maçonnerie', 'Jardin et extérieur', 'Serrurerie', 'Parties communes'],
 };
-export const NOMS_LISTES = { dep: 'Catégories de dépenses', rec: 'Catégories de recettes', ech: "Types d'échéance", tra: 'Types de travaux' };
+export const NOMS_LISTES = { dep: 'Catégories de dépenses', rec: 'Catégories de recettes', ech: "Types d'échéance", tra: 'Types de travaux', doc: 'Types de documents' };
 
 const TABLES = ['biens', 'depenses', 'travaux', 'etats', 'recurrences', 'echeances', 'contacts'];
-const vide = () => ({ biens: [], depenses: [], travaux: [], etats: [], recurrences: [], echeances: [], contacts: [], supprimes: {}, listes: { dep: [], rec: [], ech: [], tra: [] }, modifie: 0, exporte: 0 });
+const vide = () => ({ biens: [], depenses: [], travaux: [], etats: [], recurrences: [], echeances: [], contacts: [], supprimes: {}, listes: { dep: [], rec: [], ech: [], tra: [], doc: [] }, modifie: 0, exporte: 0 });
 const txt = (v, max = 4000) => typeof v === 'string' ? v.slice(0, max) : '';
 const num = v => typeof v === 'number' ? nombre(v) : null;
 const date = v => estDate(v) ? v : '';
 const parmi = (v, l, d) => l.includes(v) ? v : d;
 const id = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v) ? v : null;
 const objets = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
-const docs = v => objets(v).filter(d => id(d.id)).map(d => ({ id: d.id, nom: txt(d.nom, 200) || 'Document', type: d.type === 'application/pdf' ? d.type : 'image/jpeg' }));
+const docs = v => objets(v).filter(d => id(d.id)).map(d => ({ id: d.id, nom: txt(d.nom, 200) || 'Document', type: d.type === 'application/pdf' ? d.type : 'image/jpeg', cat: txt(d.cat, 60), date: date(d.date) }));
 
 const cleNom = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
 // Identifiant tiré du nom : deux appareils qui reprennent le même ancien nom créent la même adresse.
@@ -115,6 +116,16 @@ export function supprime(table, i) {
   return enregistre();
 }
 export const usages = c => ({ depenses: base.depenses.filter(x => x.contact === c), travaux: base.travaux.filter(x => x.contact === c), recurrences: base.recurrences.filter(x => x.contact === c) });
+// Type d'un document : celui qui a été choisi, sinon déduit de la fiche à laquelle il est joint.
+export function typeDoc(d, table, o) {
+  if (d.cat) return d.cat; const pdf = d.type === 'application/pdf';
+  if (table === 'etats') return 'États des lieux'; if (table === 'depenses') return 'Factures'; if (table === 'recurrences') return o.categorie === 'Assurance' ? 'Assurances' : 'Baux et contrats';
+  if (table === 'echeances' && /diagnostic/i.test(o.type)) return 'Diagnostics'; if (table === 'echeances' && /assurance/i.test(o.type)) return 'Assurances';
+  return !pdf ? 'Photos' : table === 'travaux' ? 'Devis' : 'Autres';
+}
+export const catalogue = () => TABLES.flatMap(t => base[t].flatMap(o => o.docs.map(d => ({ d, table: t, o, bien: t === 'biens' ? o.id : o.bien || '', cat: typeDoc(d, t, o) }))));
+// Déplace un document d'une fiche à une autre, sans toucher au fichier.
+export function deplace(d, de, vers) { if (de === vers) return; de.docs = de.docs.filter(x => x.id !== d.id); vers.docs.push(d); enregistre(vers); enregistre(de); }
 export const tousDocs = (b = base) => TABLES.flatMap(t => b[t].flatMap(x => x.docs));
 
 // Crée les mouvements échus d'une dépense répétée. L'identifiant vient de la date : deux appareils créent la même fiche,

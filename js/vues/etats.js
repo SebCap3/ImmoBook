@@ -9,7 +9,7 @@ const nom = e => `${TYPES_ETAT[e.type]}, ${dateCourte(e.date)}`;
 const retenues = e => e.constats.reduce((s, c) => s + (c.retenue || 0), 0);
 const pluriel = (n, un) => `${n} ${un}${n > 1 ? 's' : ''}`;
 export function vueEtats() {
-  const tete = entete('États des lieux', '', base.biens.length ? ajouter('#/e/nouveau', 'Ajouter un état des lieux') : '');
+  const tete = entete('États des lieux', '#/documents', base.biens.length ? ajouter('#/e/nouveau', 'Ajouter un état des lieux') : '');
   if (!base.biens.length) return tete + sansBien('un état des lieux');
   const l = recents(duBien('etats', bienChoisi()));
   return tete + filtreBiens() + (l.length ? `<div class="pile">${l.map(e => `<a class="carte" href="#/e/${e.id}"><span class="corps"><b>${nom(e)}</b><small>${[nomBien(e.bien), esc(e.locataire)].filter(Boolean).join(' · ')}</small><small>${[e.docs.length ? pluriel(e.docs.length, 'document') : 'Aucun document', e.constats.length && pluriel(e.constats.length, 'différence'), retenues(e) && `${euros(retenues(e))} retenus`].filter(Boolean).join(' · ')}</small></span></a>`).join('')}</div>`

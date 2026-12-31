@@ -23,7 +23,7 @@ async function reduit(img, cote, qualite) {
   if (!b) throw new Error('photo'); return b.arrayBuffer();
 }
 const enAjout = new Set();
-export async function ajoute(fichier, objet) {
+export async function ajoute(fichier, objet, infos = {}) {
   const pdf = fichier.type === 'application/pdf', id = nouvelId(); let doc;
   if (pdf) {
     if (fichier.size > 20e6) throw new Error(`${fichier.name} dépasse 20 Mo.`);
@@ -36,7 +36,7 @@ export async function ajoute(fichier, objet) {
   enAjout.add(id);
   try {
     try { await garde(id, doc); } catch { throw new Error("Pas assez de place sur l'appareil pour ce document."); }
-    objet.docs.push({ id, nom: pdf ? fichier.name.slice(0, 200) : `Photo ${new Date().toLocaleDateString('fr-FR')}`, type: doc.type });
+    objet.docs.push({ id, nom: infos.nom || (pdf ? fichier.name.slice(0, 200) : `Photo ${new Date().toLocaleDateString('fr-FR')}`), type: doc.type, cat: infos.cat || '', date: infos.date || '' });
     enregistre(objet);
   } finally { enAjout.delete(id); }
 }

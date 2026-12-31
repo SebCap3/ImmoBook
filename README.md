@@ -19,6 +19,7 @@ Commencer la saisie depuis l'icône : Safari et l'application installée ont cha
 - **Carnet d'adresses** (`contacts`) : magasins, artisans, organismes, communs à tous les biens. Les anciens noms en texte libre y sont repris à la lecture.
 - **Dépenses répétées** (`recurrences`) : les mouvements échus se créent à l'ouverture. Leur identifiant contient la date, pour ne jamais créer deux fois le même.
 - **Échéances** (`echeances`) : complétées à l'affichage par les fins de garantie et les fins de dépenses répétées.
+- **Documents** : chaque fichier reste joint à une fiche (`docs`) ; l'onglet les réunit par type. Sans type choisi (`cat`), il est déduit de la fiche.
 - **États des lieux** (`etats`) : documents de l'agence, comparés côte à côte, avec les différences relevées (`constats`).
 - **Rendement** : 12 derniers mois. Brut = loyers / coût d'achat. Net = recettes moins dépenses hors crédit / coût d'achat, avant impôts. Le dépôt de garantie est exclu.
 - **Entre deux appareils** : chaque fiche porte sa date de modification (`maj`) et les suppressions sont notées (`supprimes`), ce qui permet de réunir deux sauvegardes.

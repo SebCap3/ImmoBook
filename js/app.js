@@ -10,14 +10,15 @@ import * as P from './vues/repetees.js';
 import * as X from './vues/echeances.js';
 import * as S from './vues/suivi.js';
 import * as C from './vues/carnet.js';
+import * as K from './vues/documents.js';
 import * as F from './vues/declaration.js';
 import * as R from './vues/reglages.js';
 
 const app = document.getElementById('app'), onglets = document.getElementById('onglets');
-const ONGLETS = [['accueil', 'Accueil'], ['biens', 'Biens'], ['depenses', 'Dépenses'], ['travaux', 'Travaux'], ['etats', 'États']];
-const PARENT = { b: 'biens', d: 'depenses', t: 'travaux', e: 'etats', r: 'depenses', repetees: 'depenses', c: 'travaux', carnet: 'travaux', x: 'accueil', echeances: 'accueil', suivi: 'accueil', declaration: 'depenses', reglages: 'accueil' };
+const ONGLETS = [['accueil', 'Accueil'], ['biens', 'Biens'], ['depenses', 'Dépenses'], ['travaux', 'Travaux'], ['documents', 'Documents']];
+const PARENT = { b: 'biens', d: 'depenses', t: 'travaux', e: 'documents', etats: 'documents', docs: 'documents', doc: 'documents', r: 'depenses', repetees: 'depenses', c: 'travaux', carnet: 'travaux', x: 'accueil', echeances: 'accueil', suivi: 'accueil', declaration: 'depenses', reglages: 'accueil' };
 const FICHES = { b: [B.vueBien, B.formBien], d: [D.vueDepense, D.formDepense], t: [T.vueTravail, T.formTravail], e: [E.vueEtat, E.formEtat], r: [P.vueRepetee, P.formRepetee], x: [X.vueEcheance, X.formEcheance], c: [C.vueContact, C.formContact] };
-const VUES = { accueil: vueAccueil, biens: B.vueBiens, depenses: D.vueDepenses, travaux: T.vueTravaux, etats: E.vueEtats, reglages: R.vueReglages, repetees: P.vueRepetees, echeances: X.vueEcheances, suivi: S.vueSuivi, carnet: C.vueCarnet, declaration: F.vueDeclaration };
+const VUES = { accueil: vueAccueil, biens: B.vueBiens, depenses: D.vueDepenses, travaux: T.vueTravaux, etats: E.vueEtats, reglages: R.vueReglages, repetees: P.vueRepetees, echeances: X.vueEcheances, suivi: S.vueSuivi, carnet: C.vueCarnet, declaration: F.vueDeclaration, documents: K.vueDocuments };
 const defilements = {};
 let courant = '';
 
@@ -27,7 +28,9 @@ function affiche() {
   if (Object.hasOwn(FICHES, a)) {
     if (a === 'e' && m === 'comparer') { form = true; h = E.vueComparer(i, n); }
     else { form = i === 'nouveau' || m === 'modifier'; h = FICHES[a][form ? 1 : 0](i, q); }
-  } else if (Object.hasOwn(VUES, a)) h = VUES[a]();
+  } else if (a === 'docs') { form = m === 'nouveau'; h = K[form ? 'formAjout' : 'vueType'](decodeURIComponent(i || ''), q); }
+  else if (a === 'doc') { form = true; h = K.formDoc(i, m, n); }
+  else if (Object.hasOwn(VUES, a)) h = VUES[a]();
   if (!h) { location.replace('#/accueil'); return; }
   if (courant) defilements[courant] = window.scrollY;
   const meme = courant === location.hash; courant = location.hash;
@@ -96,11 +99,13 @@ async function ajouteDocs(entree) {
 }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) actions[b.dataset.act]?.(b.dataset, b); });
-const FORMS = { bien: B.enregistreBien, depense: D.enregistreDepense, travail: T.enregistreTravail, etat: E.enregistreEtat, constat: E.ajouteConstat, repetee: P.enregistreRepetee, echeance: X.enregistreEcheance, outil: T.ajouteOutil, contact: C.enregistreContact };
-app.addEventListener('submit', e => {
+const FORMS = { bien: B.enregistreBien, depense: D.enregistreDepense, travail: T.enregistreTravail, etat: E.enregistreEtat, constat: E.ajouteConstat, repetee: P.enregistreRepetee, echeance: X.enregistreEcheance, outil: T.ajouteOutil, contact: C.enregistreContact, 'ajout-doc': K.enregistreAjout, doc: K.enregistreDoc };
+app.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
-  try { const h = FORMS[f.dataset.form](new FormData(f), f.dataset); if (h) remplace(h); }
+  if (f.dataset.occupe) return; f.dataset.occupe = '1'; const ici = location.hash;
+  try { const h = await FORMS[f.dataset.form](new FormData(f), f.dataset, f); if (h && location.hash === ici) remplace(h); }
   catch (err) { const x = f.querySelector('.erreur'); if (x) x.textContent = err.message; else throw err; }
+  finally { delete f.dataset.occupe; }
 });
 app.addEventListener('input', e => { const f = e.target.form; if (f?.dataset.form !== 'depense') return; if (e.target.name === 'montant') delete e.target.dataset.auto; if (/^(montant|art)/.test(e.target.name)) D.calculeArticles(f); });
 const devoile = s => { const z = s.closest('.champ').nextElementSibling; z.hidden = s.value !== '+'; if (!z.hidden) z.querySelector('input').focus(); };
@@ -114,6 +119,7 @@ app.addEventListener('change', async e => {
   else if ('declaration' in c.dataset) { F.filtre.an = c.value; affiche(); }
   else if (c.matches('.ajout-doc') && c.files.length) ajouteDocs(c);
   else if (c.matches('.import') && c.files[0]) { await R.importe(c.files[0], c.dataset.mode); genere(); affiche(); }
+  else if (f?.dataset.form === 'ajout-doc' && c.name === 'bien') f.cible.innerHTML = K.optionsCible(c.value);
   else if (f?.dataset.form === 'depense' && c.name === 'bien') { f.travail.innerHTML = D.optionsTravaux(c.value); devoile(f.travail); }
 });
 

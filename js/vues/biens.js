@@ -31,7 +31,7 @@ export function vueBien(i) {
   <h2>Échéances<a href="#/x/nouveau?b=${i}">Ajouter</a></h2>${ech.length ? `<div class="bloc serre">${ech.slice(0, 5).map(x => ligneEcheance(x, true)).join('')}</div>` : '<p class="vide">Aucune échéance.</p>'}
   <h2>Travaux<a href="#/t/nouveau?b=${i}">Ajouter</a></h2>${ouverts.length ? `<div class="bloc serre">${ouverts.map(t => ligneTravail(t, true)).join('')}</div>` : '<p class="vide">Aucun travaux en attente.</p>'}${travaux.length > ouverts.length ? `<button class="bouton" data-act="vers-bien" data-o="travaux" data-id="${i}">Voir aussi ${travaux.length - ouverts.length} terminé${travaux.length - ouverts.length > 1 ? 's' : ''}</button>` : ''}
   <h2>États des lieux<a href="#/e/nouveau?b=${i}">Ajouter</a></h2>${etats.length ? `<div class="bloc serre">${etats.map(e => `<a class="ligne" href="#/e/${e.id}"><span class="corps"><b>${TYPES_ETAT[e.type]}</b><small>${esc([dateCourte(e.date), e.locataire].filter(Boolean).join(' · '))}</small></span></a>`).join('')}</div>` : '<p class="vide">Aucun état des lieux.</p>'}
-  ${documents(b, 'biens')}<p class="sous">Acte, diagnostics, bail, plans…</p>
+  ${documents(b, 'biens')}<button class="bouton" data-act="vers-bien" data-o="documents" data-id="${i}">Voir tous les documents du bien</button>
   ${b.notes ? `<h2>Notes</h2><p class="bloc texte">${esc(b.notes)}</p>` : ''}</div></div>`;
 }
 

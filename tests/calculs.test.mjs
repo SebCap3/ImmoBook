@@ -79,3 +79,9 @@ test('à déclarer : valeur inconnue ou absente = à décider, transmise aux mou
   const D = await import('../js/donnees.js'); D.remplace(normalise(brut({ recurrences: [{ id: 'q', bien: 'b', montant: 5, debut: '2026-01-10', rythme: 'mois', declarer: 'non' }] }))); D.genere('2026-02-15');
   assert.deepEqual(D.base.depenses.map(d => d.declarer), ['non', 'non']);
 });
+test('documents : type choisi, sinon déduit de la fiche', async () => {
+  const D = await import('../js/donnees.js'), d = (id, type, x) => ({ id, nom: 'n', type, ...x }), pdf = 'application/pdf';
+  D.remplace(normalise(brut({ biens: [{ id: 'b', nom: 'A', maj: 1, docs: [d('1', pdf), d('2', 'image/jpeg'), d('3', pdf, { cat: 'Diagnostics', date: '2026-01-02' })] }], depenses: [op({ id: 'x', docs: [d('4', 'image/jpeg')] })], travaux: [{ id: 't', bien: 'b', docs: [d('5', pdf)] }], etats: [{ id: 'e', bien: 'b', docs: [d('6', pdf)] }] })));
+  assert.deepEqual(Object.fromEntries(D.catalogue().map(x => [x.d.id, x.cat])), { 1: 'Autres', 2: 'Photos', 3: 'Diagnostics', 4: 'Factures', 5: 'Devis', 6: 'États des lieux' });
+  D.deplace(D.base.biens[0].docs[0], D.base.biens[0], D.base.depenses[0]); assert.equal(D.tousDocs().length, 6); assert.equal(D.catalogue().find(x => x.d.id === '1').cat, 'Factures');
+});
